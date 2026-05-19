@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  username              String    @unique
+  name                  String
+  bio                   String?
+  hashedPassword        String?
+  engineeringScore      Int       @default(0)
+  aiDependencyScore     Int       @default(0)
+  debuggingScore        Int       @default(0)
+  streakCurrent         Int       @default(0)
+  streakLongest         Int       @default(0)
+  rankTotalPoints       Int       @default(0)
+  lastActiveDate        String?
+  createdAt             DateTime  @default(now())
+
+  submissions           Submission[]
+  evaluations           Evaluation[]
+}
+
+model Challenge {
+  id               String    @id @default(uuid())
+  slug             String    @unique
+  title            String
+  difficulty       String
+  category         String
+  description      String
+  starterCode      String
+  language         String    @default("javascript")
+  expectedBehavior String
+  hints            String
+  tags             String
+  estimatedMinutes Int       @default(15)
+  points           Int       @default(100)
+  createdAt        DateTime  @default(now())
+
+  submissions      Submission[]
+  evaluations      Evaluation[]
+}
+
+model Submission {
+  id                 String    @id @default(uuid())
+  userId             String
+  challengeId        String
+  code               String
+  explanation        String
+  usedHint           Boolean   @default(false)
+  usedAiAssist       Boolean   @default(false)
+  timeSpentSeconds   Int       @default(0)
+  status             String    @default("pending")
+  createdAt          DateTime  @default(now())
+
+  evaluation         Evaluation?
+
+  user               User      @relation(fields: [userId], references: [id])
+  challenge          Challenge @relation(fields: [challengeId], references: [id])
+}
+
+model Evaluation {
+  id              String    @id @default(uuid())
+  submissionId    String    @unique
+  userId          String
+  challengeId     String
+  
+  correctness     Int       @default(0)
+  explanation     Int       @default(0)
+  debugging       Int       @default(0)
+  codeQuality     Int       @default(0)
+  edgeCases       Int       @default(0)
+
+  totalScore      Int
+  passed          Boolean
+  feedback        String
+  strengths       String
+  improvements    String
+  model           String
+  createdAt       DateTime  @default(now())
+
+  submission      Submission @relation(fields: [submissionId], references: [id])
+  user            User       @relation(fields: [userId], references: [id])
+  challenge       Challenge  @relation(fields: [challengeId], references: [id])
+}

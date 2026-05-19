@@ -1,26 +1,154 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: 0 0% 2%;
+  --foreground: 0 0% 100%;
+  --card: 0 0% 4%;
+  --card-foreground: 0 0% 100%;
+  --popover: 0 0% 5%;
+  --popover-foreground: 0 0% 100%;
+  --primary: 0 0% 100%;
+  --primary-foreground: 0 0% 5%;
+  --secondary: 0 0% 9%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 0 0% 9%;
+  --muted-foreground: 240 5% 64%;
+  --accent: 38 92% 50%;
+  --accent-foreground: 0 0% 5%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 100% / 0.08;
+  --input: 0 0% 100% / 0.06;
+  --ring: 38 92% 50%;
+  --radius: 4px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* { border-color: rgba(255,255,255,0.08); }
+
+html, body {
+  background: #050505;
+  color: #ffffff;
+  margin: 0;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+h1, h2, h3, h4, h5, h6, .font-display { font-family: 'Outfit', sans-serif; letter-spacing: -0.02em; }
+
+/* ---- Subtle grid background for marketing ---- */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.bg-grid-dense {
+  background-image:
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
+
+/* ---- Glass header ---- */
+.glass {
+  background: rgba(10, 10, 10, 0.6);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ---- Selection ---- */
+::selection { background: #F59E0B; color: #050505; }
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0a0a0a; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+/* ---- Animations ---- */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up { animation: fadeUp 0.5s ease-out forwards; }
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+  50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
+.animate-pulse-glow { animation: pulseGlow 2s ease-in-out infinite; }
+
+/* ---- Buttons ---- */
+.btn-primary {
+  background: #ffffff;
+  color: #050505;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  transition: background-color 200ms ease, transform 150ms ease;
+}
+.btn-primary:hover { background: #e5e5e5; }
+.btn-primary:active { transform: translateY(1px); }
+
+.btn-ghost {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255,255,255,0.12);
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+.btn-ghost:hover { border-color: rgba(255,255,255,0.30); background: rgba(255,255,255,0.04); }
+
+/* ---- Card / panel ---- */
+.panel {
+  background: #0A0A0A;
+  border: 1px solid rgba(255,255,255,0.08);
+  transition: border-color 200ms ease, background-color 200ms ease;
+}
+.panel:hover { border-color: rgba(255,255,255,0.18); }
+
+/* ---- Code editor textarea ---- */
+.code-editor {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  background: #050505;
+  color: #f5f5f5;
+  caret-color: #F59E0B;
+  tab-size: 2;
+}
+.code-editor:focus { outline: none; }
+
+/* ---- Difficulty pills ---- */
+.diff-easy { color: #10B981; background: rgba(16,185,129,0.10); border: 1px solid rgba(16,185,129,0.25); }
+.diff-medium { color: #F59E0B; background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.25); }
+.diff-hard { color: #EF4444; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.25); }
+.diff-expert { color: #A855F7; background: rgba(168,85,247,0.10); border: 1px solid rgba(168,85,247,0.25); }
+
+/* ---- Category accent ---- */
+.cat-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #A1A1AA;
+}
+
+/* ---- Tracing beam (premium accent line) ---- */
+.tracing-beam {
+  position: relative;
+}
+.tracing-beam::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0;
+  width: 2px; height: 100%;
+  background: linear-gradient(180deg, transparent, #F59E0B, transparent);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.tracing-beam:hover::before { opacity: 1; }
