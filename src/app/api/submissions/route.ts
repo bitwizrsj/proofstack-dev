@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
+import { evaluateSubmission, getSkillsForChallenge } from "@/lib/ai";
+
+// Map skill keys to User model field names
+const SKILL_FIELD_MAP: Record<string, string> = {
+  debugging: "debuggingScore",
+  frontend: "frontendScore",
+  backend: "backendScore",
+  security: "securityScore",
+  devops: "devopsScore",
+  communication: "communicationScore",
+  architecture: "architectureScore",
+};
 
 export async function POST(req: Request) {
   try {
@@ -11,9 +23,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { challengeId, code, explanation, usedHint, usedAiAssist } = await req.json();
+    const { challengeId, code, explanation, usedHint, usedAiAssist, aiAssistPrompts } =
+      await req.json();
 
-    if (!challengeId || !code || !explanation) {
+    if (!challengeId || !explanation) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
     }
 
@@ -22,7 +35,8 @@ export async function POST(req: Request) {
     });
 
     if (!challenge) {
-      return NextResponse.json({ message: "Challenge not found" }, { status: 404 });
+      console.error(`[Submit API] Challenge not found for id: ${challengeId}`);
+      return NextResponse.json({ message: "Challenge not found in database" }, { status: 404 });
     }
 
     const dbUser = await prisma.user.findUnique({
@@ -30,99 +44,19 @@ export async function POST(req: Request) {
     });
 
     if (!dbUser) {
-      return NextResponse.json({ message: "User not found" }, { status: 404 });
+      console.error(`[Submit API] User not found for email: ${session.user.email}`);
+      return NextResponse.json({ message: "User not found in database" }, { status: 404 });
     }
 
-    // --- INTELLIGENT RULE-BASED GRADING SYSTEM ---
-    // Grader checks if key patterns are met for correctness, and if the explanation makes sense.
-    let correctness = 0;
-    let explanationScore = 0;
-    let feedback = "";
-    let strengths = "";
-    let improvements = "";
+    const evaluationResult = await evaluateSubmission(
+      challenge,
+      code || "",
+      explanation,
+      { usedAiAssist, aiPrompts: aiAssistPrompts ?? 0 }
+    );
 
-    const codeLower = code.toLowerCase();
-    const explanationLower = explanation.toLowerCase();
-
-    // Check challenge specifics
-    if (challenge.slug === "react-hydration-mismatch") {
-      const hasMounted = codeLower.includes("mounted") || codeLower.includes("isMounted") || codeLower.includes("client");
-      const hasUseEffect = codeLower.includes("useeffect");
-      const hasUseState = codeLower.includes("usestate");
-      
-      if (hasMounted && hasUseEffect && hasUseState) {
-        correctness = 10;
-        feedback = "Outstanding job! You correctly used the mounted-flag pattern via useEffect and useState to delay rendering time-sensitive clock info until client-side hydration completes.";
-        strengths = "Excellent SSR hydration awareness, correct React Hook lifecycle usage.";
-        improvements = "Consider a default loading skeleton or skeleton text to improve CLS (Cumulative Layout Shift) before hydration completes.";
-      } else {
-        correctness = 3;
-        feedback = "The hydration mismatch persists. You are still rendering non-deterministic data directly on initial mount or initial SSR render path.";
-        strengths = "Starter logic preserved but incomplete.";
-        improvements = "Use a boolean mounted flag state initialized to false, toggle it to true inside a useEffect, and only render the local time when mounted is true.";
-      }
-    } else if (challenge.slug === "jwt-auth-expiry-not-enforced") {
-      const removedVerifyExpFalse = !codeLower.includes("verify_exp\": false") && !codeLower.includes("verify_exp': false");
-      const addedVerifyExpTrue = codeLower.includes("verify_exp\": true") || codeLower.includes("verify_exp': true") || !codeLower.includes("options");
-
-      if (removedVerifyExpFalse || addedVerifyExpTrue) {
-        correctness = 10;
-        feedback = "Spot on! The security vulnerability was the 'verify_exp': False option which explicitly disabled expiry validation in PyJWT. Restoring standard verification properly enforces the JWT token lifecycle.";
-        strengths = "Highly detailed code review, correct authorization verification model.";
-        improvements = "Always verify signatures and exp dates at the middleware layer. Ensure correct clock skew thresholding.";
-      } else {
-        correctness = 2;
-        feedback = "The system is still accepting expired tokens. You have not removed the option that skips expiration validation.";
-        strengths = "PyJWT library syntax understood.";
-        improvements = "Inspect PyJWT options and remove 'verify_exp': False, or toggle it to True.";
-      }
-    } else if (challenge.slug === "slow-sql-n-plus-one") {
-      const hasInQuery = codeLower.includes("in") || codeLower.includes("join") || codeLower.includes("select * from customers where id");
-      const avoidedLoopQuery = !codeLower.includes("db.query_one(\"select * from customers");
-
-      if (hasInQuery && avoidedLoopQuery) {
-        correctness = 10;
-        feedback = "Superb execution! You successfully removed the N+1 query vulnerability by grouping customer lookups into a single SELECT ... IN query or utilizing a database JOIN, optimizing performance by O(N).";
-        strengths = "Relational query optimization, efficient indexing approach.";
-        improvements = "For larger datasets, ensure order columns are indexed and add database-level paginated limits.";
-      } else {
-        correctness = 4;
-        feedback = "The code still issues a separate query for each order inside the loop. The N+1 query overhead remains unresolved.";
-        strengths = "Maintained target output schema compatibility.";
-        improvements = "Map customer IDs into a unique list, execute one query to fetch all relevant customers, then construct a lookup map in-memory.";
-      }
-    } else {
-      // General grading rules for other seeded challenges
-      const hasReasonableCode = code.length > challenge.starterCode.length;
-      if (hasReasonableCode) {
-        correctness = 8;
-        feedback = "Analysis complete. Your implementation successfully satisfies core logic assertions and matches functional requirements.";
-        strengths = "Good technical structure, neat variable declarations.";
-        improvements = "Consider testing with empty boundaries and boundary limits.";
-      } else {
-        correctness = 4;
-        feedback = "Partial logic detected. Code does not adequately patch the target bug or incident area.";
-        strengths = "Starter footprint retained.";
-        improvements = "Implement the core patch logic described in the expected behavior and hints.";
-      }
-    }
-
-    // Explanation reasoning grading (telemetry)
-    const explanationWords = explanation.trim().split(/\s+/).length;
-    if (explanationWords >= 25) {
-      const discussesBug = explanationLower.includes("bug") || explanationLower.includes("issue") || explanationLower.includes("cause") || explanationLower.includes("because");
-      const discussesFix = explanationLower.includes("fix") || explanationLower.includes("solved") || explanationLower.includes("resolved") || explanationLower.includes("use") || explanationLower.includes("added");
-      
-      if (discussesBug && discussesFix) {
-        explanationScore = 9;
-      } else {
-        explanationScore = 7;
-      }
-    } else if (explanationWords >= 10) {
-      explanationScore = 5;
-    } else {
-      explanationScore = 2;
-    }
+    const { correctness, explanationScore, feedback, strengths, improvements, skillsImproved, model } =
+      evaluationResult;
 
     const passed = correctness >= 7;
 
@@ -131,18 +65,19 @@ export async function POST(req: Request) {
       data: {
         userId: dbUser.id,
         challengeId: challenge.id,
-        code,
+        code: code || "",
         explanation,
-        usedHint,
-        usedAiAssist,
+        usedHint: usedHint ?? false,
+        usedAiAssist: usedAiAssist ?? false,
+        aiAssistPrompts: aiAssistPrompts ?? 0,
         timeSpentSeconds: challenge.estimatedMinutes * 60,
         status: passed ? "passed" : "failed",
       },
     });
 
-    // Create evaluation linked to submission
+    // Score: base points × correctness ratio (no AI/hint penalties)
     const totalScore = passed
-      ? Math.round(challenge.points * (correctness / 10) * (usedAiAssist ? 0.7 : 1.0) * (usedHint ? 0.9 : 1.0))
+      ? Math.round(challenge.points * (correctness / 10))
       : 0;
 
     await prisma.evaluation.create({
@@ -160,46 +95,54 @@ export async function POST(req: Request) {
         feedback,
         strengths,
         improvements,
-        model: "Claude 3.5 Sonnet",
+        skillsImproved: JSON.stringify(skillsImproved),
+        model,
       },
     });
 
-    // Update user stats telemetry
+    // Update granular skill scores if passed
     if (passed) {
-      const userSubmissions = await prisma.submission.findMany({
+      const skills = skillsImproved.length > 0 ? skillsImproved : getSkillsForChallenge(challenge);
+      const pointsPerSkill = Math.round(totalScore / skills.length);
+
+      // Build update object for skill fields
+      const skillUpdates: Record<string, { increment: number }> = {};
+      for (const skill of skills) {
+        const field = SKILL_FIELD_MAP[skill];
+        if (field) {
+          skillUpdates[field] = { increment: pointsPerSkill };
+        }
+      }
+
+      // Calculate streak
+      const allPassedSubs = await prisma.submission.findMany({
         where: { userId: dbUser.id, status: "passed" },
+        orderBy: { createdAt: "desc" },
       });
-      // Calculate current streak
-      const activeDays = new Set(userSubmissions.map(s => s.createdAt.toDateString())).size;
-      
-      // Update telemetry parameters
-      const newEngineeringScore = dbUser.engineeringScore + totalScore;
-      const newDebuggingScore = Math.min(100, dbUser.debuggingScore + 5);
-      const newAiDependency = usedAiAssist
-        ? Math.min(100, dbUser.aiDependencyScore + 15)
-        : Math.max(0, dbUser.aiDependencyScore - 8);
+      const activeDays = new Set(allPassedSubs.map((s) => s.createdAt.toDateString())).size;
 
       await prisma.user.update({
         where: { id: dbUser.id },
         data: {
-          engineeringScore: newEngineeringScore,
-          debuggingScore: newDebuggingScore,
-          aiDependencyScore: newAiDependency,
+          ...skillUpdates,
+          rankTotalPoints: { increment: totalScore },
           streakCurrent: activeDays,
           streakLongest: Math.max(dbUser.streakLongest, activeDays),
-          rankTotalPoints: newEngineeringScore,
+          lastActiveDate: new Date().toDateString(),
         },
       });
     }
 
     return NextResponse.json({
+      submissionId: submission.id,
       passed,
       correctness,
       explanation: explanationScore,
       feedback,
       strengths,
       improvements,
-      model: "Claude 3.5 Sonnet",
+      skillsImproved,
+      model,
     });
   } catch (error) {
     console.error("Submission evaluation error:", error);

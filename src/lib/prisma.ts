@@ -1,17 +1,15 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import Database from "better-sqlite3";
-import path from "path";
 
-// PrismaClient is attached to the `global` object in development to prevent
-// exhausting your database connection limit.
-const globalForPrisma = global as unknown as { prisma: PrismaClient };
+let prisma: PrismaClient;
 
-const dbPath = path.join(process.cwd(), "dev.db");
-const adapter = new PrismaBetterSqlite3({ url: "file:./dev.db" });
+if (process.env.NODE_ENV === "production" || process.env.DATABASE_URL?.startsWith("postgres")) {
+  prisma = new PrismaClient();
+} else {
+  // Dynamically import SQLite adapter so it doesn't try to run in production serverless environments
+  const { PrismaBetterSqlite3 } = require("@prisma/adapter-better-sqlite3");
+  const Database = require("better-sqlite3");
+  const adapter = new PrismaBetterSqlite3({ url: "file:./dev.db" });
+  prisma = new PrismaClient({ adapter });
+}
 
-export const prisma =
-  globalForPrisma.prisma ||
-  new PrismaClient({ adapter });
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+export { prisma };

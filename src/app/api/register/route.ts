@@ -31,8 +31,6 @@ export async function POST(req: Request) {
         username,
         email,
         hashedPassword,
-        engineeringScore: 0,
-        aiDependencyScore: 0,
         debuggingScore: 0,
         streakCurrent: 0,
         streakLongest: 0,

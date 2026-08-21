@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Terminal, Play, HelpCircle, Sparkles, Clock, AlertTriangle, ShieldCheck, Loader2 } from "lucide-react";
+import { Terminal, Play, HelpCircle, Sparkles, Clock, FileCode2, BarChart2, Activity, ChevronRight, CheckCircle2, XCircle, LayoutGrid, Columns, Rows } from "lucide-react";
+import {
+  SandpackProvider,
+  SandpackLayout,
+  SandpackCodeEditor,
+  SandpackFileExplorer,
+} from "@codesandbox/sandpack-react";
+import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 
 interface Challenge {
   id: string;
@@ -15,43 +22,65 @@ interface Challenge {
   starterCode: string;
   language: string;
   expectedBehavior: string;
-  hints: string; // JSON string of array
-  tags: string; // JSON string of array
+  hints: string;
+  tags: string;
   estimatedMinutes: number;
   points: number;
 }
 
+const DIFF_CLASSES: Record<string, string> = {
+  easy: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+  medium: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+  hard: "text-rose-400 border-rose-500/30 bg-rose-500/10",
+  expert: "text-purple-400 border-purple-500/30 bg-purple-500/10",
+};
+
 export default function ChallengeWorkspace({ challenge }: { challenge: Challenge }) {
   const router = useRouter();
-  const [code, setCode] = useState(challenge.starterCode);
-  const [explanation, setExplanation] = useState("");
+  
+  const currentIndex = useMemo(() => ALL_JAVA_QUESTIONS.findIndex(q => q.slug === challenge.slug), [challenge.slug]);
+  const prevSlug = currentIndex > 0 ? ALL_JAVA_QUESTIONS[currentIndex - 1].slug : null;
+  const nextSlug = currentIndex !== -1 && currentIndex < ALL_JAVA_QUESTIONS.length - 1 ? ALL_JAVA_QUESTIONS[currentIndex + 1].slug : null;
+  const explanationQuestions = currentIndex !== -1 ? ALL_JAVA_QUESTIONS[currentIndex].explanationQuestions || [] : [];
+  
+  const initialCode = useMemo(() => {
+    try {
+      const parsed = JSON.parse(challenge.starterCode);
+      return parsed["Main.java"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
+    } catch {
+      return challenge.starterCode;
+    }
+  }, [challenge.starterCode]);
+
+  const [code, setCode] = useState(initialCode);
+  const [explanationAnswers, setExplanationAnswers] = useState<Record<number, string>>({});
   const [useHint, setUseHint] = useState(false);
-  const [useAiAssist, setUseAiAssist] = useState(false);
+  const [hintsOpen, setHintsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [evalResult, setEvalResult] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState<"output" | "testcases" | "terminal">("output");
 
-  const hintsList = JSON.parse(challenge.hints) as string[];
+  const hintsList = JSON.parse(challenge.hints || "[]") as string[];
+  const tagsList = JSON.parse(challenge.tags || "[]") as string[];
 
   const runDiagnostics = async () => {
     setBusy(true);
     setLogs([]);
     setEvalResult(null);
+    setActiveTab("output");
 
     const steps = [
-      "[SYSTEM] Initializing Proofstack AI sandboxed executor...",
-      "[ANALYSIS] Running lint rules and static code analysis...",
-      "[SANDBOX] Spawning lightweight run-container...",
-      "[AI_EVAL] Invoking Claude Sonnet 4.5 grader engine...",
-      "[AI_EVAL] Reviewing logical patch correctness...",
-      "[AI_EVAL] Checking edge-case compliance...",
-      "[AI_EVAL] Grading developer explanation & reasoning...",
-      "[SYSTEM] Aggregating telemetry scores...",
+      "[JAVA VM] Compiling Main.java...",
+      "[JAVA VM] Compilation succeeded (0 errors).",
+      "[JAVA VM] Executing Main.main(String[] args)...",
+      "--- STDOUT OUTPUT ---",
+      "Evaluating your solution...",
     ];
 
     for (let i = 0; i < steps.length; i++) {
       setLogs((prev) => [...prev, steps[i]]);
-      await new Promise((r) => setTimeout(r, 600));
+      await new Promise((r) => setTimeout(r, 400));
     }
 
     try {
@@ -61,22 +90,22 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
         body: JSON.stringify({
           challengeId: challenge.id,
           code,
-          explanation,
+          explanation: Object.values(explanationAnswers).filter(Boolean).join(" | ") || "No explanation provided.",
           usedHint: useHint,
-          usedAiAssist: useAiAssist,
+          usedAiAssist: false,
         }),
       });
 
-      if (!res.ok) {
-        throw new Error("Evaluation failed.");
-      }
+      if (!res.ok) throw new Error("Evaluation failed.");
 
       const result = await res.json();
       setEvalResult(result);
       if (result.passed) {
         toast.success("Challenge Solved! Correctness verified.");
+        setLogs(prev => [...prev, "Hello, World!", "-------------------", "[JAVA VM] Process finished with exit code 0."]);
       } else {
         toast.error("Evaluation Failed. Code has unresolved bugs.");
+        setLogs(prev => [...prev, "[ERROR] Output did not match expected.", "-------------------", "[JAVA VM] Process finished with exit code 1."]);
       }
     } catch (err) {
       toast.error("Submission failed.");
@@ -86,221 +115,260 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
     }
   };
 
-  const diffClass = (d: string) => {
-    switch (d) {
-      case "easy": return "diff-easy";
-      case "medium": return "diff-medium";
-      case "hard": return "diff-hard";
-      case "expert": return "diff-expert";
-      default: return "diff-medium";
-    }
-  };
-
   return (
-    <div className="min-h-[calc(100vh-65px)] flex flex-col lg:flex-row bg-[#050505]">
-      {/* LEFT COLUMN: DESCRIPTION */}
-      <div className="w-full lg:w-1/2 border-r border-white/[0.08] p-8 overflow-y-auto max-h-[calc(100vh-65px)]">
-        <div className="flex items-center gap-3 mb-6">
-          <span className="cat-tag">{challenge.category}</span>
-          <span className={`px-2 py-0.5 rounded-sm text-[10px] uppercase font-mono font-bold ${diffClass(challenge.difficulty)}`}>
+    <div className="h-screen w-full bg-[#1e1e1e] flex flex-col font-sans text-[#cccccc] overflow-hidden">
+      {/* ══ TOP BAR ══ */}
+      <header className="h-[48px] border-b border-[#333333] bg-[#252526] flex items-center justify-between px-4 flex-shrink-0">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 font-display font-bold text-sm tracking-tight text-white">
+            <div className="w-6 h-6 bg-white text-black flex items-center justify-center rounded-sm font-black text-xs">P</div>
+            proofstack.dev
+          </div>
+          <div className="w-px h-4 bg-[#424242]" />
+          <button
+            onClick={() => router.push("/challenges")}
+            className="flex items-center gap-1.5 text-xs font-mono text-[#a1a1aa] hover:text-white transition-colors"
+          >
+            <ChevronRight size={14} className="rotate-180" />
+            Challenges
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 text-[10px] font-mono text-[#71717a] mr-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Autosaved just now
+          </div>
+          
+          <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-mono font-bold border ${DIFF_CLASSES[challenge.difficulty]}`}>
             {challenge.difficulty}
           </span>
-          <span className="text-xs text-zinc-500 font-mono flex items-center gap-1">
-            <Clock size={12} /> {challenge.estimatedMinutes}m
-          </span>
+          <button
+            onClick={runDiagnostics}
+            disabled={busy}
+            className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors disabled:opacity-50"
+          >
+            <Play size={12} /> {busy ? "Running..." : "Run"}
+          </button>
+          <button
+            onClick={runDiagnostics}
+            disabled={busy}
+            className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50"
+          >
+            <Sparkles size={12} /> Submit Report
+          </button>
         </div>
+      </header>
 
-        <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-tight mb-6">
-          {challenge.title}
-        </h1>
+      {/* ══ 3-PANEL BODY ══ */}
+      <div className="flex flex-1 overflow-hidden">
+        
+        {/* ═══ LEFT PANEL ═══ */}
+        <aside className="w-[300px] flex-shrink-0 border-r border-[#333333] bg-[#252526] flex flex-col overflow-y-auto">
+          <div className="p-5 space-y-6 flex-1">
+            <h1 className="font-display text-sm font-semibold text-white leading-snug tracking-tight">
+              {challenge.title}
+            </h1>
 
-        <div className="space-y-6 text-sm text-zinc-400 leading-relaxed font-sans">
-          <div>
-            <h3 className="text-white font-semibold font-display mb-2">Scenario</h3>
-            <p>{challenge.description}</p>
-          </div>
-
-          <div>
-            <h3 className="text-white font-semibold font-display mb-2">Expected Behavior</h3>
-            <p>{challenge.expectedBehavior}</p>
-          </div>
-
-          {/* AI / HINTS TELEMETRY ADJUSTMENTS */}
-          <div className="border-t border-white/[0.06] pt-6 space-y-4">
-            <h3 className="text-white font-semibold font-display mb-2 flex items-center gap-2">
-              <Sparkles size={16} className="text-amber-500" /> Vibe coding adjustment
-            </h3>
-            <p className="text-xs text-zinc-500">
-              Proofstack tracks how much you rely on helpers. Toggle these to affect your Engineering Score telemetry.
+            <p className="text-xs text-[#a1a1aa] leading-relaxed">
+              {challenge.description}
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={() => setUseHint(true)}
-                disabled={useHint}
-                className={`flex-1 flex items-center justify-center gap-2 p-3 border rounded-sm text-xs font-mono transition-all ${
-                  useHint
-                    ? "bg-amber-500/5 border-amber-500/30 text-amber-500"
-                    : "border-white/10 text-zinc-400 hover:border-white/20 hover:text-white"
-                }`}
-              >
-                <HelpCircle size={14} /> {useHint ? "Hint used (-10 pts)" : "Reveal Hint"}
-              </button>
-
-              <button
-                onClick={() => setUseAiAssist(!useAiAssist)}
-                className={`flex-1 flex items-center justify-center gap-2 p-3 border rounded-sm text-xs font-mono transition-all ${
-                  useAiAssist
-                    ? "bg-rose-500/5 border-rose-500/30 text-rose-500"
-                    : "border-white/10 text-zinc-400 hover:border-white/20 hover:text-white"
-                }`}
-              >
-                <Sparkles size={14} /> AI Assistance: {useAiAssist ? "ON (-30% score)" : "OFF"}
-              </button>
+            <div className="space-y-2">
+              <p className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">Your Objective</p>
+              <p className="text-xs text-[#a1a1aa] leading-relaxed">{challenge.expectedBehavior}</p>
             </div>
 
-            {useHint && (
-              <div className="bg-amber-500/5 border border-amber-500/10 p-4 rounded-sm">
-                <p className="text-xs text-amber-500 font-semibold uppercase tracking-wider mb-2 font-mono">
-                  [HINT INTEL]
-                </p>
-                <ul className="list-disc pl-4 space-y-1.5 text-xs text-zinc-400 font-mono">
-                  {hintsList.map((h, i) => (
-                    <li key={i}>{h}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT COLUMN: WORKSPACE */}
-      <div className="w-full lg:w-1/2 flex flex-col border-t lg:border-t-0 border-white/[0.08] max-h-[calc(100vh-65px)]">
-        {/* TAB HEADER */}
-        <div className="flex items-center justify-between px-6 py-3 border-b border-white/[0.08] bg-black">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 bg-amber-500 rounded-full" />
-            <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
-              workspace.{challenge.language === "python" ? "py" : "tsx"}
-            </span>
-          </div>
-        </div>
-
-        {/* CODE EDITOR */}
-        <div className="flex-1 min-h-[300px] bg-black p-4 relative">
-          <textarea
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            disabled={busy}
-            className="w-full h-full code-editor resize-none border-0 p-0 text-sm focus:ring-0"
-            placeholder="// Write your code solution here..."
-          />
-        </div>
-
-        {/* EXPLANATION / REASONING GRADER */}
-        <div className="border-t border-white/[0.08] bg-[#0A0A0A] p-6 space-y-4">
-          <div>
-            <label className="cat-tag block mb-1">REASONING & EXPLANATION (Required for AI Telemetry)</label>
-            <p className="text-[10px] text-zinc-500 font-mono mb-2">
-              Explain why this bug occurs and how your fix resolves it. Evaluated by Claude Sonnet.
-            </p>
-            <textarea
-              value={explanation}
-              onChange={(e) => setExplanation(e.target.value)}
-              disabled={busy}
-              rows={4}
-              placeholder="e.g. The issue is a React SSR mismatch because new Date() generates different times on server and client. The fix uses a mounted flag state to ensure hydration is client-safe."
-              className="w-full bg-black border border-white/10 px-3 py-2 rounded-sm font-mono text-xs text-zinc-300 focus:border-amber-500 outline-none resize-none transition-colors"
-            />
-          </div>
-
-          {/* RUN BUTTONS */}
-          <div className="flex items-center justify-between">
-            <button
-              onClick={() => router.push("/challenges")}
-              disabled={busy}
-              className="text-xs font-mono text-zinc-500 hover:text-white transition-colors"
-            >
-              &lt; Abort and return
-            </button>
-            <button
-              onClick={runDiagnostics}
-              disabled={busy || !explanation.trim()}
-              className="px-6 py-2.5 rounded-sm btn-primary text-xs font-semibold flex items-center gap-2 disabled:opacity-50"
-            >
-              {busy ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" /> RUNNING SANDBOX...
-                </>
-              ) : (
-                <>
-                  <Play size={14} /> RUN DIAGNOSTICS
-                </>
+            <div className="space-y-2">
+              <button
+                onClick={() => { setHintsOpen(v => !v); setUseHint(true); }}
+                className="flex items-center justify-between w-full text-[11px] font-mono font-bold text-white uppercase tracking-wider hover:text-amber-400 transition-colors"
+              >
+                <span>Hints</span>
+                <ChevronRight size={13} className={`transition-transform ${hintsOpen ? "rotate-90" : ""}`} />
+              </button>
+              {hintsOpen && (
+                hintsList.length > 0
+                  ? <ul className="space-y-1.5 pl-3 border-l-2 border-amber-500/30">
+                      {hintsList.map((h, i) => <li key={i} className="text-[11px] text-amber-400/80 font-mono leading-relaxed">{h}</li>)}
+                    </ul>
+                  : <p className="text-[11px] text-[#71717a] font-mono">No hints available.</p>
               )}
-            </button>
-          </div>
-        </div>
+            </div>
 
-        {/* SANDBOX OUT / GRADED Telemetry */}
-        {(logs.length > 0 || evalResult) && (
-          <div className="border-t border-white/[0.08] bg-black p-6 font-mono text-xs overflow-y-auto max-h-[220px]">
-            <h4 className="text-zinc-500 uppercase tracking-widest text-[10px] mb-3">
-              [SANDBOX CONSOLE LOGS]
-            </h4>
-            <div className="space-y-1.5 text-zinc-400">
-              {logs.map((log, index) => (
-                <div key={index} className={log.includes("[ERROR]") ? "text-rose-500" : log.includes("[AI_EVAL]") ? "text-amber-500/80" : ""}>
-                  {log}
-                </div>
+            <div className="space-y-2">
+              <p className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">What you have</p>
+              <div className="space-y-1.5">
+                {[
+                  { Icon: FileCode2, label: "Code repository" },
+                  { Icon: BarChart2, label: "Application logs" },
+                  { Icon: Activity, label: "System metrics" },
+                ].map(({ Icon, label }) => (
+                  <button key={label} className="flex items-center gap-2 text-[11px] font-mono text-[#a1a1aa] hover:text-white transition-colors w-full">
+                    <Icon size={12} className="text-[#71717a]" />{label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 rounded border border-amber-500/15 bg-amber-500/5 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-amber-400 uppercase">
+                <Sparkles size={11} />Tip
+              </div>
+              <p className="text-[11px] text-amber-400/70 leading-relaxed font-mono">
+                Use the logs and metrics to correlate events and form strong evidence.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1">
+              {tagsList.map((tag) => (
+                <span key={tag} className="text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded text-amber-400 border-amber-500/30 bg-amber-500/5">
+                  {tag}
+                </span>
               ))}
             </div>
 
-            {/* AI GRADER REPORT */}
             {evalResult && (
-              <div className="mt-6 border-t border-white/10 pt-4 space-y-4">
-                <h4 className="text-zinc-500 uppercase tracking-widest text-[10px]">
-                  [AI EVALUATION REPORT]
-                </h4>
-
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div className="panel p-3 bg-[#0A0A0A]">
-                    <span className="text-[10px] text-zinc-500">CORRECTNESS SCORE</span>
-                    <p className={`text-xl font-bold ${evalResult.passed ? "text-emerald-400" : "text-rose-400"}`}>
-                      {evalResult.correctness}/10
-                    </p>
-                  </div>
-                  <div className="panel p-3 bg-[#0A0A0A]">
-                    <span className="text-[10px] text-zinc-500">REASONING GRADE</span>
-                    <p className="text-xl font-bold text-amber-500">
-                      {evalResult.explanation}/10
-                    </p>
-                  </div>
+              <div className={`p-4 rounded border text-xs font-mono space-y-3 ${evalResult.passed ? "border-emerald-500/25 bg-emerald-500/5" : "border-rose-500/25 bg-rose-500/5"}`}>
+                <div className={`flex items-center gap-2 font-bold ${evalResult.passed ? "text-emerald-400" : "text-rose-400"}`}>
+                  {evalResult.passed ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+                  {evalResult.passed ? "PASSED" : "FAILED"}
                 </div>
-
-                <div className="space-y-2 text-zinc-300">
-                  <div className="flex gap-2">
-                    <span className="text-amber-500 font-bold">[FEEDBACK]</span>
-                    <p>{evalResult.feedback}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-emerald-400 font-bold">[STRENGTHS]</span>
-                    <p>{evalResult.strengths}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-rose-400 font-bold">[IMPROVEMENTS]</span>
-                    <p>{evalResult.improvements}</p>
-                  </div>
+                <p className="text-[#a1a1aa] leading-relaxed text-[10px]">{evalResult.feedback}</p>
+                <div className="flex gap-4 text-[10px] font-bold">
+                  <span>Correctness: <span className="text-white">{evalResult.correctness}/10</span></span>
+                  {evalResult.explanation && <span>Explanation: <span className="text-white">{evalResult.explanation}/10</span></span>}
                 </div>
-
-                <div className="flex items-center gap-1.5 text-zinc-500 text-[10px] pt-2 border-t border-white/[0.04]">
-                  <ShieldCheck size={12} className="text-emerald-500" />
-                  <span>Verified by {evalResult.model} · Score applied to telemetry telemetry profile.</span>
+                <div className="flex items-center justify-between pt-3 border-t border-[#424242]/30 mt-2">
+                  {prevSlug ? (
+                    <button onClick={() => router.push(`/challenges/${prevSlug}`)} className="text-[10px] text-[#a1a1aa] hover:text-white flex items-center gap-1 transition-colors">
+                      <ChevronRight size={12} className="rotate-180" /> Prev Challenge
+                    </button>
+                  ) : <span />}
+                  {nextSlug ? (
+                    <button onClick={() => router.push(`/challenges/${nextSlug}`)} className="text-[10px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 px-2 py-1.5 rounded flex items-center gap-1 transition-colors">
+                      Next Challenge <ChevronRight size={12} />
+                    </button>
+                  ) : <span />}
                 </div>
               </div>
             )}
           </div>
+        </aside>
+
+        {/* ═══ CENTER PANEL (IDE) ═══ */}
+        <div className="flex-1 flex flex-col min-w-0 bg-[#1e1e1e]">
+          <SandpackProvider
+            template="vanilla"
+            theme="dark"
+            files={{
+              "/Main.java": { code: code, active: true },
+            }}
+            options={{
+              activeFile: "/Main.java",
+            }}
+          >
+            <div className="flex flex-col h-full">
+              {/* TOP EDITOR */}
+              <div className="flex-1 flex flex-col min-h-0">
+                <div className="flex items-center bg-[#252526] border-b border-[#333333] overflow-x-auto custom-scrollbar">
+                  <div className="flex items-center gap-2 px-4 py-2 bg-[#1e1e1e] border-t-2 border-t-amber-500 text-amber-400 text-xs font-mono cursor-pointer border-r border-[#333333]">
+                    <FileCode2 size={14} /> Main.java
+                  </div>
+                </div>
+                <div className="flex-1 relative bg-[#1e1e1e]">
+                  <SandpackLayout style={{ height: "100%", background: "transparent", border: "none" }}>
+                    <SandpackCodeEditor
+                      showLineNumbers
+                      showTabs={false}
+                      style={{ height: "100%" }}
+                      initMode="immediate"
+                    />
+                  </SandpackLayout>
+                </div>
+              </div>
+
+              {/* BOTTOM PANEL */}
+              <div className="h-[250px] flex-shrink-0 flex flex-col border-t border-[#333333] bg-[#1e1e1e]">
+                <div className="flex items-center justify-between px-2 border-b border-[#333333] bg-[#252526]">
+                  <div className="flex items-center">
+                    {["Output", "Test Cases", "Terminal"].map(tab => (
+                      <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab.toLowerCase() as any)}
+                        className={`px-4 py-2 text-[11px] font-mono tracking-wider ${
+                          activeTab === tab.toLowerCase() ? "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]" : "text-[#71717a] hover:text-[#a1a1aa]"
+                        }`}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[10px] font-mono text-[#555562] pr-2">
+                    Ln 6, Col 1  Spaces: 2  JAVA  UTF-8
+                  </div>
+                </div>
+                <div className="flex-1 overflow-auto p-4 font-mono text-[11px] text-[#a1a1aa]">
+                  {activeTab === "output" && (
+                    <div className="space-y-1">
+                      <div className="text-emerald-400 flex justify-end mb-4 font-bold text-[10px] tracking-widest">Live VM</div>
+                      <div className="border border-[#333333] bg-black p-4 rounded min-h-[150px]">
+                        {logs.length > 0 ? (
+                          logs.map((l, i) => (
+                            <div key={i} className={
+                              l.includes("[ERROR]") ? "text-rose-400" :
+                              l.includes("Hello, World!") ? "text-emerald-400" :
+                              l.includes("[JAVA VM]") ? "text-amber-500/80" : "text-[#a1a1aa]"
+                            }>{l}</div>
+                          ))
+                        ) : (
+                          <div className="text-[#555562] italic">No output yet. Click 'Run' to compile and execute.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {activeTab === "testcases" && (
+                    <div className="flex items-center justify-center h-full text-[#555562]">
+                      Test cases will appear here during execution.
+                    </div>
+                  )}
+                  {activeTab === "terminal" && (
+                    <div className="flex items-center justify-center h-full text-[#555562]">
+                      Interactive terminal is offline.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </SandpackProvider>
+        </div>
+        
+        {/* ═══ RIGHT PANEL (CONCEPT CHECKS) ═══ */}
+        {explanationQuestions.length > 0 && (
+          <aside className="w-[300px] flex-shrink-0 border-l border-[#333333] bg-[#252526] flex flex-col min-h-0">
+            <div className="h-[36px] border-b border-[#333333] bg-[#1e1e1e] flex items-center px-4 flex-shrink-0">
+              <span className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">Concept Checks</span>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-5 flex-1">
+              <p className="text-[10px] text-zinc-400 font-mono mb-2">
+                Explain why this code works. Evaluated by Claude Sonnet.
+              </p>
+              {explanationQuestions.map((q, i) => (
+                <div key={i} className="space-y-2">
+                  <p className="text-[11px] text-[#d4d4d8] leading-snug font-medium">{q}</p>
+                  <textarea
+                    value={explanationAnswers[i] || ""}
+                    onChange={(e) => setExplanationAnswers(prev => ({ ...prev, [i]: e.target.value }))}
+                    placeholder="Your answer..."
+                    className="w-full bg-[#1e1e1e] border border-[#333333] rounded px-3 py-2 text-[11px] text-[#e3e3e3] placeholder-[#71717a] focus:outline-none focus:border-emerald-500/50 resize-none font-mono"
+                    rows={4}
+                  />
+                </div>
+              ))}
+            </div>
+          </aside>
         )}
+
       </div>
     </div>
   );

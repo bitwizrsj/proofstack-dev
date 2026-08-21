@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { Terminal, LogOut, User as UserIcon } from "lucide-react";
+import { Terminal, LogOut, User as UserIcon, Settings as SettingsIcon, Sun, Moon } from "lucide-react";
+import { useTheme } from "@/components/ThemeProvider";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/challenges", label: "Challenges" },
+  { href: "/zero-to-hero", label: "Zero to Hero" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/submissions", label: "Submissions" },
 ];
@@ -15,12 +17,24 @@ const navItems = [
 export default function Header() {
   const { data: session } = useSession();
   const pathname = usePathname();
+  const { theme, toggleTheme } = useTheme();
+
+  const visibleNavItems = [...navItems];
+  if (session?.user?.role === "ADMIN") {
+    visibleNavItems.push({ href: "/admin/challenges", label: "Admin" });
+  }
+
+  const isChallengeWorkspace = pathname?.startsWith("/challenges/") && pathname !== "/challenges";
+
+  if (isChallengeWorkspace) {
+    return null;
+  }
 
   return (
     <header className="glass sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
         <Link href={session?.user ? "/dashboard" : "/"} className="flex items-center gap-2 group">
-          <div className="w-8 h-8 flex items-center justify-center bg-white text-black rounded-sm font-mono font-bold text-sm group-hover:bg-amber-500 transition-colors">
+          <div className="w-8 h-8 flex items-center justify-center bg-[#ffffff] text-[#000000] rounded-sm font-mono font-bold text-sm group-hover:bg-amber-500 transition-colors">
             P
           </div>
           <span className="font-display font-semibold tracking-tight text-base">
@@ -30,7 +44,7 @@ export default function Header() {
 
         {session?.user && (
           <nav className="hidden md:flex items-center gap-1">
-            {navItems.map((it) => {
+            {visibleNavItems.map((it) => {
               const isActive = pathname === it.href;
               return (
                 <Link
@@ -48,14 +62,30 @@ export default function Header() {
         )}
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={toggleTheme}
+            className="flex items-center justify-center w-8 h-8 rounded-sm btn-ghost transition-all mr-1"
+            aria-label="Toggle theme"
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+
           {session?.user ? (
             <>
               <Link
-                href={`/u/${session.user.name}`} // using name instead of username temporarily or we can fetch username
+                href={`/u/${session.user.username}`}
                 className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-sm btn-ghost"
               >
                 <UserIcon size={14} />
-                <span className="font-mono">{session.user.name}</span>
+                <span className="font-mono">@{session.user.username}</span>
+              </Link>
+              <Link
+                href="/settings"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-sm btn-ghost"
+                title="Settings"
+              >
+                <SettingsIcon size={14} />
               </Link>
               <button
                 onClick={() => signOut({ callbackUrl: "/" })}
@@ -70,7 +100,7 @@ export default function Header() {
                 Sign in
               </Link>
               <Link href="/register" className="px-4 py-1.5 text-sm rounded-sm btn-primary inline-flex items-center gap-1.5">
-                <Terminal size={14} /> Start solving
+                <Terminal size={14} /> Start practicing
               </Link>
             </>
           )}

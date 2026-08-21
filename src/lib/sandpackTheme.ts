@@ -1,0 +1,33 @@
+export const sandpackTheme = {
+  colors: {
+    surface1: "#252526",
+    surface2: "#1e1e1e",
+    surface3: "#1e1e1e",
+    clickable: "#a1a1aa",
+    base: "#e3e3e3",
+    disabled: "#71717a",
+    hover: "#ffffff",
+    accent: "#f59e0b",
+    error: "#f87171",
+    errorSurface: "#3a1f1f",
+    warning: "#fbbf24",
+    warningSurface: "#3a2f1f",
+  },
+  syntax: {
+    plain: "#e3e3e3",
+    comment: { color: "#71717a", fontStyle: "italic" },
+    keyword: "#c084fc",
+    tag: "#f59e0b",
+    punctuation: "#a1a1aa",
+    definition: "#2dd4bf",
+    property: "#38bdf8",
+    static: "#c084fc",
+    string: "#2dd4bf",
+  },
+  font: {
+    body: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+    mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    size: "12px",
+    lineHeight: "1.6",
+  },
+};

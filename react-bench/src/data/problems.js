@@ -1,0 +1,475 @@
+// Pre-seeded problem set. Each problem ships its own multi-file starter
+// project (Sandpack "files" map) plus a hidden test file that Sandpack's
+// in-browser test runner (jest-lite + Testing Library) executes on demand.
+
+const testSetup = {
+  dependencies: {
+    "@testing-library/react": "^13.4.0",
+    "@testing-library/jest-dom": "^5.16.5",
+    "@testing-library/user-event": "^14.4.3",
+  },
+};
+
+export const problems = [
+  {
+    id: 1,
+    slug: "counter",
+    title: "Build a Counter",
+    difficulty: "Easy",
+    tags: ["useState", "events"],
+    prompt: `Implement the `+"`Counter`"+` component in **Counter.js**.
+
+It must render:
+- the current count, inside an element with `+"`data-testid=\"count\"`"+`
+- a button labeled **+1** that increments the count
+- a button labeled **-1** that decrements the count
+- a button labeled **Reset** that sets the count back to \`0\`
+
+The counter should start at \`0\`.`,
+    files: {
+      "/App.js": `import Counter from "./Counter";
+
+export default function App() {
+  return (
+    <div style={{ fontFamily: "sans-serif", padding: 24 }}>
+      <h1>Counter</h1>
+      <Counter />
+    </div>
+  );
+}
+`,
+      "/Counter.js": `import { useState } from "react";
+
+export default function Counter() {
+  // TODO: implement the counter
+  return (
+    <div>
+      <p data-testid="count">0</p>
+      <button>+1</button>
+      <button>-1</button>
+      <button>Reset</button>
+    </div>
+  );
+}
+`,
+    },
+    activeFile: "/Counter.js",
+    tests: {
+      "/App.test.js": `import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import Counter from "./Counter";
+
+test("starts at 0", () => {
+  render(<Counter />);
+  expect(screen.getByTestId("count")).toHaveTextContent("0");
+});
+
+test("increments on +1", async () => {
+  render(<Counter />);
+  await userEvent.click(screen.getByText("+1"));
+  expect(screen.getByTestId("count")).toHaveTextContent("1");
+});
+
+test("decrements on -1", async () => {
+  render(<Counter />);
+  await userEvent.click(screen.getByText("-1"));
+  expect(screen.getByTestId("count")).toHaveTextContent("-1");
+});
+
+test("reset returns to 0", async () => {
+  render(<Counter />);
+  await userEvent.click(screen.getByText("+1"));
+  await userEvent.click(screen.getByText("+1"));
+  await userEvent.click(screen.getByText("Reset"));
+  expect(screen.getByTestId("count")).toHaveTextContent("0");
+});
+`,
+    },
+    customSetup: testSetup,
+  },
+
+  {
+    id: 2,
+    slug: "todo-list",
+    title: "Todo List",
+    difficulty: "Medium",
+    tags: ["useState", "lists", "forms"],
+    prompt: `Wire up **TodoList.js** and **TodoItem.js** into a working todo app.
+
+Requirements:
+- A text input (\`data-testid="todo-input"\`) and an **Add** button add a new todo to the list.
+- Pressing **Enter** in the input also adds the todo.
+- Each todo renders via \`TodoItem\` and shows its text.
+- Clicking a todo's text toggles a "completed" state, which should add the class \`"completed"\` to its \`<li>\`.
+- Each todo has a **Delete** button that removes it from the list.
+- The input clears after a todo is added.`,
+    files: {
+      "/App.js": `import TodoList from "./TodoList";
+
+export default function App() {
+  return (
+    <div style={{ fontFamily: "sans-serif", padding: 24 }}>
+      <h1>Todo List</h1>
+      <TodoList />
+    </div>
+  );
+}
+`,
+      "/TodoList.js": `import { useState } from "react";
+import TodoItem from "./TodoItem";
+
+export default function TodoList() {
+  const [todos, setTodos] = useState([]);
+  const [text, setText] = useState("");
+
+  // TODO: implement addTodo, toggleTodo, deleteTodo
+
+  return (
+    <div>
+      <input
+        data-testid="todo-input"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="What needs doing?"
+      />
+      <button>Add</button>
+      <ul>
+        {todos.map((todo) => (
+          <TodoItem key={todo.id} todo={todo} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+`,
+      "/TodoItem.js": `export default function TodoItem({ todo, onToggle, onDelete }) {
+  return (
+    <li className={todo.done ? "completed" : ""}>
+      <span onClick={() => onToggle && onToggle(todo.id)}>{todo.text}</span>
+      <button onClick={() => onDelete && onDelete(todo.id)}>Delete</button>
+    </li>
+  );
+}
+`,
+    },
+    activeFile: "/TodoList.js",
+    tests: {
+      "/App.test.js": `import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import TodoList from "./TodoList";
+
+test("adds a todo via the Add button", async () => {
+  render(<TodoList />);
+  await userEvent.type(screen.getByTestId("todo-input"), "Buy milk");
+  await userEvent.click(screen.getByText("Add"));
+  expect(screen.getByText("Buy milk")).toBeInTheDocument();
+});
+
+test("clears the input after adding", async () => {
+  render(<TodoList />);
+  const input = screen.getByTestId("todo-input");
+  await userEvent.type(input, "Buy milk");
+  await userEvent.click(screen.getByText("Add"));
+  expect(input).toHaveValue("");
+});
+
+test("adds a todo via Enter key", async () => {
+  render(<TodoList />);
+  await userEvent.type(screen.getByTestId("todo-input"), "Walk dog{enter}");
+  expect(screen.getByText("Walk dog")).toBeInTheDocument();
+});
+
+test("toggles completed state", async () => {
+  render(<TodoList />);
+  await userEvent.type(screen.getByTestId("todo-input"), "Read book{enter}");
+  const item = screen.getByText("Read book");
+  await userEvent.click(item);
+  expect(item.closest("li")).toHaveClass("completed");
+});
+
+test("deletes a todo", async () => {
+  render(<TodoList />);
+  await userEvent.type(screen.getByTestId("todo-input"), "Temp task{enter}");
+  await userEvent.click(screen.getByText("Delete"));
+  expect(screen.queryByText("Temp task")).not.toBeInTheDocument();
+});
+`,
+    },
+    customSetup: testSetup,
+  },
+
+  {
+    id: 3,
+    slug: "fetch-users",
+    title: "Fetch & Display Users",
+    difficulty: "Medium",
+    tags: ["useEffect", "async", "loading states"],
+    prompt: `**api.js** exports \`fetchUsers()\`, which returns a Promise resolving to an array of
+\`{ id, name }\` objects after a short delay (it simulates a network call).
+
+Implement **UserList.js** so that it:
+- shows text \`"Loading..."\` (\`data-testid="status"\`) while the request is in flight
+- calls \`fetchUsers()\` once, on mount, using \`useEffect\`
+- once resolved, renders each user's name in an \`<li>\` inside a \`<ul>\`
+- updates the status element to \`"Loaded"\` once data has arrived`,
+    files: {
+      "/App.js": `import UserList from "./UserList";
+
+export default function App() {
+  return (
+    <div style={{ fontFamily: "sans-serif", padding: 24 }}>
+      <h1>Users</h1>
+      <UserList />
+    </div>
+  );
+}
+`,
+      "/api.js": `const USERS = [
+  { id: 1, name: "Ada Lovelace" },
+  { id: 2, name: "Grace Hopper" },
+  { id: 3, name: "Margaret Hamilton" },
+];
+
+export function fetchUsers() {
+  return new Promise((resolve) => {
+    setTimeout(() => resolve(USERS), 300);
+  });
+}
+`,
+      "/UserList.js": `import { useEffect, useState } from "react";
+import { fetchUsers } from "./api";
+
+export default function UserList() {
+  // TODO: fetch users on mount and render them
+
+  return (
+    <div>
+      <p data-testid="status">Loading...</p>
+      <ul></ul>
+    </div>
+  );
+}
+`,
+    },
+    activeFile: "/UserList.js",
+    tests: {
+      "/App.test.js": `import { render, screen, waitFor } from "@testing-library/react";
+import UserList from "./UserList";
+
+test("shows Loading initially", () => {
+  render(<UserList />);
+  expect(screen.getByTestId("status")).toHaveTextContent("Loading...");
+});
+
+test("renders users once loaded", async () => {
+  render(<UserList />);
+  await waitFor(() =>
+    expect(screen.getByTestId("status")).toHaveTextContent("Loaded")
+  );
+  expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+  expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+  expect(screen.getByText("Margaret Hamilton")).toBeInTheDocument();
+});
+`,
+    },
+    customSetup: testSetup,
+  },
+
+  {
+    id: 4,
+    slug: "accordion",
+    title: "Accordion Panel",
+    difficulty: "Easy",
+    tags: ["conditional rendering", "props"],
+    prompt: `Implement **Accordion.js**. It receives a \`sections\` prop: an array of
+\`{ title, content }\` objects.
+
+- Render each section's \`title\` as a clickable header.
+- Only one section's content may be expanded at a time.
+- Clicking an already-open section's header collapses it.
+- The open section's content should be present in the DOM; closed sections'
+  content should not be (conditionally render, don't just hide with CSS).`,
+    files: {
+      "/App.js": `import Accordion from "./Accordion";
+
+const sections = [
+  { title: "What is React?", content: "A JavaScript library for building UIs." },
+  { title: "What is a Hook?", content: "A function that lets you use state and other React features." },
+  { title: "What is JSX?", content: "A syntax extension that lets you write HTML-like code in JS." },
+];
+
+export default function App() {
+  return (
+    <div style={{ fontFamily: "sans-serif", padding: 24 }}>
+      <h1>FAQ</h1>
+      <Accordion sections={sections} />
+    </div>
+  );
+}
+`,
+      "/Accordion.js": `export default function Accordion({ sections }) {
+  // TODO: track which section (if any) is open, and toggle it on click
+
+  return (
+    <div>
+      {sections.map((section, i) => (
+        <div key={i}>
+          <button>{section.title}</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+`,
+    },
+    activeFile: "/Accordion.js",
+    tests: {
+      "/App.test.js": `import { render, screen, queryByText } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import Accordion from "./Accordion";
+
+const sections = [
+  { title: "One", content: "Content One" },
+  { title: "Two", content: "Content Two" },
+];
+
+test("no content visible initially", () => {
+  render(<Accordion sections={sections} />);
+  expect(screen.queryByText("Content One")).not.toBeInTheDocument();
+  expect(screen.queryByText("Content Two")).not.toBeInTheDocument();
+});
+
+test("clicking a header opens its content", async () => {
+  render(<Accordion sections={sections} />);
+  await userEvent.click(screen.getByText("One"));
+  expect(screen.getByText("Content One")).toBeInTheDocument();
+});
+
+test("only one section is open at a time", async () => {
+  render(<Accordion sections={sections} />);
+  await userEvent.click(screen.getByText("One"));
+  await userEvent.click(screen.getByText("Two"));
+  expect(screen.queryByText("Content One")).not.toBeInTheDocument();
+  expect(screen.getByText("Content Two")).toBeInTheDocument();
+});
+
+test("clicking an open header closes it", async () => {
+  render(<Accordion sections={sections} />);
+  await userEvent.click(screen.getByText("One"));
+  await userEvent.click(screen.getByText("One"));
+  expect(screen.queryByText("Content One")).not.toBeInTheDocument();
+});
+`,
+    },
+    customSetup: testSetup,
+  },
+
+  {
+    id: 5,
+    slug: "signup-form",
+    title: "Signup Form Validation",
+    difficulty: "Hard",
+    tags: ["forms", "validation", "controlled inputs"],
+    prompt: `Implement **SignupForm.js**: a controlled form with \`email\` and \`password\` fields
+(use \`data-testid="email"\` and \`data-testid="password"\`) and a **Sign up** submit button.
+
+Validation rules, checked on submit:
+- \`email\` must contain an \`"@"\` character
+- \`password\` must be at least 8 characters long
+
+On invalid submit:
+- Do **not** call \`onSubmit\`.
+- Show an error message containing the word \`"email"\` (case-insensitive) if the email is
+  invalid, inside an element with \`data-testid="email-error"\`.
+- Show an error message containing the word \`"password"\` if the password is invalid,
+  inside an element with \`data-testid="password-error"\`.
+
+On valid submit, call the \`onSubmit\` prop with \`{ email, password }\` and show no errors.`,
+    files: {
+      "/App.js": `import SignupForm from "./SignupForm";
+
+export default function App() {
+  return (
+    <div style={{ fontFamily: "sans-serif", padding: 24 }}>
+      <h1>Sign up</h1>
+      <SignupForm onSubmit={(data) => console.log("submitted", data)} />
+    </div>
+  );
+}
+`,
+      "/SignupForm.js": `import { useState } from "react";
+
+export default function SignupForm({ onSubmit }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  // TODO: validate on submit and call onSubmit(data) when valid
+
+  function handleSubmit(e) {
+    e.preventDefault();
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <input
+        data-testid="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="Email"
+      />
+      <input
+        data-testid="password"
+        type="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        placeholder="Password"
+      />
+      <button type="submit">Sign up</button>
+    </form>
+  );
+}
+`,
+    },
+    activeFile: "/SignupForm.js",
+    tests: {
+      "/App.test.js": `import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import SignupForm from "./SignupForm";
+
+test("rejects an email without @", async () => {
+  const onSubmit = jest.fn();
+  render(<SignupForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByTestId("email"), "not-an-email");
+  await userEvent.type(screen.getByTestId("password"), "longenoughpw");
+  await userEvent.click(screen.getByText("Sign up"));
+  expect(screen.getByTestId("email-error")).toHaveTextContent(/email/i);
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test("rejects a short password", async () => {
+  const onSubmit = jest.fn();
+  render(<SignupForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByTestId("email"), "a@b.com");
+  await userEvent.type(screen.getByTestId("password"), "short");
+  await userEvent.click(screen.getByText("Sign up"));
+  expect(screen.getByTestId("password-error")).toHaveTextContent(/password/i);
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test("calls onSubmit with valid data", async () => {
+  const onSubmit = jest.fn();
+  render(<SignupForm onSubmit={onSubmit} />);
+  await userEvent.type(screen.getByTestId("email"), "a@b.com");
+  await userEvent.type(screen.getByTestId("password"), "longenoughpw");
+  await userEvent.click(screen.getByText("Sign up"));
+  expect(onSubmit).toHaveBeenCalledWith({ email: "a@b.com", password: "longenoughpw" });
+});
+`,
+    },
+    customSetup: testSetup,
+  },
+];
+
+export function getProblemBySlug(slug) {
+  return problems.find((p) => p.slug === slug);
+}
