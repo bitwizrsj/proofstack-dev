@@ -3,7 +3,9 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import ChallengeWorkspace from "@/components/ChallengeWorkspace";
+import ReactWorkspace from "@/components/ReactWorkspace";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
+import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
 
 export default async function ChallengeDetailPage({
   params,
@@ -43,6 +45,28 @@ export default async function ChallengeDetailPage({
           estimatedMinutes: 15,
         },
       });
+    } else {
+      const reactQ = ALL_REACT_QUESTIONS.find((q) => q.slug === slug);
+      if (reactQ) {
+        challenge = await prisma.challenge.create({
+          data: {
+            slug: reactQ.slug,
+            title: reactQ.title,
+            difficulty: reactQ.difficulty,
+            category: "frontend",
+            challengeType: "debug_fix",
+            language: "javascript",
+            description: reactQ.description,
+            expectedBehavior: reactQ.expectedBehavior,
+            starterCode: reactQ.starterCode, // Already JSON stringified in zeroToHeroReact
+            hints: JSON.stringify(reactQ.hints),
+            tags: JSON.stringify(["react", "zero-to-hero", reactQ.category]),
+            skillTags: JSON.stringify(["frontend", "debugging"]),
+            points: 100,
+            estimatedMinutes: 15,
+          },
+        });
+      }
     }
   }
 
@@ -50,6 +74,8 @@ export default async function ChallengeDetailPage({
     notFound();
   }
 
-  return <ChallengeWorkspace challenge={challenge} />;
+  const isReact = challenge.tags?.includes("react") || challenge.language === "javascript" || challenge.language === "typescript";
+
+  return isReact ? <ReactWorkspace challenge={challenge} /> : <ChallengeWorkspace challenge={challenge} />;
 }
 

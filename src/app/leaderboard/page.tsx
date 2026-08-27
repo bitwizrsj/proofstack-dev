@@ -11,9 +11,9 @@ export default async function Leaderboard() {
     redirect("/login");
   }
 
-  // Fetch all users sorted by Engineering Score (Total points)
+  // Fetch all users sorted by Total points
   const users = await prisma.user.findMany({
-    orderBy: { engineeringScore: "desc" },
+    orderBy: { rankTotalPoints: "desc" },
   });
 
   const getRankBadge = (rank: number) => {
@@ -43,7 +43,7 @@ export default async function Leaderboard() {
               <th className="p-4 cat-tag text-zinc-500">Engineer</th>
               <th className="p-4 cat-tag text-zinc-500 text-right"><Cpu size={14} className="inline mr-1" /> Score</th>
               <th className="p-4 cat-tag text-zinc-500 text-right"><Brain size={14} className="inline mr-1" /> Debugging</th>
-              <th className="p-4 cat-tag text-zinc-500 text-right"><Award size={14} className="inline mr-1" /> AI Dep</th>
+              <th className="p-4 cat-tag text-zinc-500 text-right"><Award size={14} className="inline mr-1" /> Backend</th>
               <th className="p-4 cat-tag text-zinc-500 text-right"><Flame size={14} className="inline mr-1" /> Streak</th>
             </tr>
           </thead>
@@ -72,13 +72,13 @@ export default async function Leaderboard() {
                       <p className="text-[10px] text-zinc-500 font-mono mt-0.5">@{u.username}</p>
                     </td>
                     <td className="p-4 text-right font-mono font-semibold text-sm text-white">
-                      {u.engineeringScore} pts
+                      {u.rankTotalPoints} pts
                     </td>
                     <td className="p-4 text-right font-mono text-xs text-emerald-400">
-                      {u.debuggingScore}%
+                      {u.debuggingScore}
                     </td>
                     <td className="p-4 text-right font-mono text-xs text-rose-400">
-                      {u.aiDependencyScore}%
+                      {u.backendScore}
                     </td>
                     <td className="p-4 text-right font-mono text-xs text-orange-400">
                       {u.streakCurrent} days

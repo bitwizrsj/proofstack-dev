@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { ArrowLeft, Play, Lock, CheckCircle2, BookOpen, Code, ChevronDown } from "lucide-react";
-import { ALL_JAVA_QUESTIONS, ZERO_TO_HERO_CATEGORIES } from "@/data/zeroToHeroJava";
+import { ArrowLeft, Code, Layout } from "lucide-react";
 
 export const metadata = {
-  title: "Zero to Hero Practice Tracks | Proofstack",
-  description: "Master Java and core programming step-by-step from zero to hero.",
+  title: "Zero to Hero Tracks | Proofstack",
+  description: "Master programming domains step-by-step from zero to hero.",
 };
 
-export default function ZeroToHeroPage() {
+export default function ZeroToHeroHubPage() {
   return (
     <div className="min-h-screen bg-[#1e1e1e] text-[#e3e3e3] pb-24">
       {/* HEADER */}
@@ -20,134 +19,56 @@ export default function ZeroToHeroPage() {
             <ArrowLeft size={14} /> Back to Home
           </Link>
 
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 mb-3 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400 font-mono text-xs uppercase tracking-wider">
-                <span>☕ Java Track</span>
-                <span>•</span>
-                <span className="font-bold">150 Questions Total</span>
-              </div>
-              <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white">
-                Java <span className="text-amber-500">Zero to Hero</span> Practice Roadmap
-              </h1>
-              <p className="mt-2 text-sm text-[#a1a1aa] max-w-2xl leading-relaxed">
-                A structured practice roadmap. Solve foundational logic, array algorithms, data structures, recursion, dynamic programming, and system design problems.
-              </p>
-            </div>
-
-            <div className="surface p-4 border border-[#424242] rounded font-mono text-[#a1a1aa] text-xs space-y-2 min-w-[240px]">
-              <div className="flex justify-between">
-                <span>Draft 1 Progress:</span>
-                <span className="text-amber-400 font-bold">25 / 150 Active</span>
-              </div>
-              <div className="w-full bg-[#1e1e1e] h-2 rounded-full overflow-hidden border border-[#424242]">
-                <div className="bg-amber-500 h-full w-[16.6%]" />
-              </div>
-              <p className="text-[10px] text-[#a1a1aa]">
-                First 25 questions are live and ready to run & execute!
-              </p>
-            </div>
+          <div>
+            <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white">
+              <span className="text-amber-500">Zero to Hero</span> Practice Tracks
+            </h1>
+            <p className="mt-2 text-sm text-[#a1a1aa] max-w-2xl leading-relaxed">
+              Structured roadmaps designed to take you from a beginner to an expert through hands-on practice. Choose a track below to start your journey.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* TRACK SYLLABUS GRID */}
-      <main className="max-w-7xl mx-auto px-6 pt-12 space-y-12">
-        {ZERO_TO_HERO_CATEGORIES.map((cat) => {
-          const categoryQuestions = ALL_JAVA_QUESTIONS.filter(
-            (q) => q.categoryIndex === cat.id
-          );
-          const activeCount = categoryQuestions.filter((q) => q.active).length;
-
-          return (
-            <div
-              key={cat.id}
-              className="surface border border-[#333333] rounded-lg overflow-hidden"
-            >
-              {/* Category Header */}
-              <div className="bg-[#13131a] px-6 py-4 border-b border-[#333333] flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded bg-amber-500/10 border border-amber-500/30 flex items-center justify-center font-mono font-bold text-xs text-amber-400">
-                    {cat.id}
-                  </span>
-                  <div>
-                    <h2 className="font-display text-lg font-medium text-white flex items-center gap-2">
-                      {cat.title}
-                      <span className="text-xs font-mono text-[#a1a1aa]">({cat.range})</span>
-                    </h2>
-                    <p className="text-xs text-[#a1a1aa]">{cat.description}</p>
-                  </div>
+      {/* TRACKS GRID */}
+      <main className="max-w-7xl mx-auto px-6 pt-12">
+        <div className="grid md:grid-cols-2 gap-6">
+          {/* JAVA TRACK */}
+          <Link href="/zero-to-hero/java" className="group">
+            <div className="surface border border-[#333333] hover:border-amber-500/50 rounded-lg p-6 transition-all h-full">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded bg-amber-500/10 flex items-center justify-center text-amber-500">
+                  <Code size={20} />
                 </div>
-
-                <div className="flex items-center gap-2 font-mono text-xs">
-                  {activeCount > 0 ? (
-                    <span className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px]">
-                      {activeCount} / {categoryQuestions.length} Questions Ready
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-1 rounded bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-[11px]">
-                      Coming in Draft 2
-                    </span>
-                  )}
+                <div>
+                  <h2 className="text-xl font-display font-medium text-white group-hover:text-amber-400 transition-colors">Java Track</h2>
+                  <p className="text-[10px] font-mono text-amber-500/80 uppercase tracking-widest">150 Challenges</p>
                 </div>
               </div>
-
-              {/* Questions List */}
-              <div className="divide-y divide-[#1e1e1e]">
-                {categoryQuestions.map((q) => (
-                  <div
-                    key={q.id}
-                    className={`px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-                      q.active ? "hover:bg-[#15151c]" : "opacity-60 bg-[#0d0d10]"
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <span className="font-mono text-xs text-[#666675] w-8 pt-0.5">
-                        #{q.id}
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className={`text-sm font-medium ${q.active ? "text-white" : "text-[#9999a5]"}`}>
-                            {q.title}
-                          </h3>
-                          {q.active && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-[#777785] mt-0.5 line-clamp-1">
-                          {q.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 sm:self-center">
-                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-[#424242] text-[#a1a1aa]">
-                        {q.difficulty}
-                      </span>
-
-                      {q.active ? (
-                        <Link
-                          href={`/challenges/${q.slug}`}
-                          className="px-3.5 py-1.5 rounded btn-primary text-xs font-mono font-medium flex items-center gap-1.5 hover:scale-[1.02] active:scale-95 transition-all"
-                        >
-                          <Play size={12} />
-                          Solve & Run
-                        </Link>
-                      ) : (
-                        <span className="px-3 py-1.5 rounded border border-[#23232c] text-[11px] font-mono text-[#71717a] flex items-center gap-1.5 cursor-not-allowed">
-                          <Lock size={12} />
-                          Locked
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <p className="text-sm text-[#a1a1aa] leading-relaxed">
+                Master core programming logic, algorithms, data structures, recursion, dynamic programming, and advanced system design in Java.
+              </p>
             </div>
-          );
-        })}
+          </Link>
+
+          {/* REACT TRACK */}
+          <Link href="/zero-to-hero/react" className="group">
+            <div className="surface border border-[#333333] hover:border-sky-500/50 rounded-lg p-6 transition-all h-full">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded bg-sky-500/10 flex items-center justify-center text-sky-400">
+                  <Layout size={20} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-display font-medium text-white group-hover:text-sky-400 transition-colors">React Track</h2>
+                  <p className="text-[10px] font-mono text-sky-500/80 uppercase tracking-widest">25 Challenges</p>
+                </div>
+              </div>
+              <p className="text-sm text-[#a1a1aa] leading-relaxed">
+                Master React fundamentals, component design, hooks, state management, context, refs, and performance optimization through interactive multi-file challenges.
+              </p>
+            </div>
+          </Link>
+        </div>
       </main>
     </div>
   );

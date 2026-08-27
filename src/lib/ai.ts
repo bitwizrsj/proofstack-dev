@@ -4,10 +4,12 @@ import { Challenge } from "@prisma/client";
 export type GradingResult = {
   correctness: number;      // 0-10
   explanationScore: number; // 0-10
+  isCheating: boolean;
   feedback: string;
   strengths: string;
   improvements: string;
   skillsImproved: string[]; // e.g. ["debugging", "frontend"]
+  isError?: boolean;
 };
 
 // Map challenge categories/types to skill keys for score routing
@@ -73,8 +75,11 @@ async function evaluateWithGemini(
 
   const genAI = new GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    generationConfig: { responseMimeType: "application/json" },
+    model: "gemini-flash-lite-latest",
+    generationConfig: { 
+      responseMimeType: "application/json",
+      temperature: 0,
+    },
   });
 
   const challengeType = challenge.challengeType || "debug_fix";
@@ -113,10 +118,6 @@ ${parsed.prevention || "Not specified."}
     }
   } catch {}
 
-  // Adapt the evaluation rubric based on challenge type
-  const rubricNote = isCodeChallenge
-    ? "Correctness (0-10): Does the code fix the bug correctly and robustly? Score 7+ means pass."
-    : "Correctness (0-10): For non-code challenges, score the accuracy and depth of the written analysis. Score 7+ means pass.";
 
   const prompt = `
 You are a senior software engineer acting as a learning coach, evaluating a practice submission.
@@ -126,7 +127,8 @@ Return ONLY a valid JSON object matching this schema:
 {
   "correctness": number (0-10),
   "explanationScore": number (0-10),
-  "feedback": "string (2-3 sentences of actionable coaching)",
+  "isCheating": boolean,
+  "feedback": "string (3-4 sentences. If they lose points on the explanation, you MUST explicitly quote or mention which specific Question they answered poorly.)",
   "strengths": "string (1 specific thing they did well)",
   "improvements": "string (1 specific thing to focus on next time)",
   "skillsImproved": ["array", "of", "skill", "keys"]
@@ -146,8 +148,9 @@ User's Rich Explanation / Analysis:
 ${formattedExplanation}
 
 Evaluation rubric:
-- ${rubricNote}
-- ExplanationScore (0-10): Did they correctly identify root cause, provide evidence, formulate a fix, and plan prevention?
+- isCheating: true ONLY if the User's Code simply hardcodes the expected output strings instead of implementing the required logic (e.g., printing test case results directly). Otherwise false.
+- Correctness (0-10): Grade the accuracy and depth of the written explanation. Score 7+ means pass.
+- ExplanationScore (0-10): Grade the answers to the questions provided. If the score is < 10, your 'feedback' MUST explicitly state which question they missed or answered incorrectly.
 - skillsImproved: List which skills from ${JSON.stringify(defaultSkills)} this submission demonstrates.
 
 Output ONLY the JSON object.
@@ -163,16 +166,28 @@ Output ONLY the JSON object.
       skillsImproved: parsed.skillsImproved?.length ? parsed.skillsImproved : defaultSkills,
       model: "Gemini 2.5 Flash",
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Gemini Evaluation Error:", error);
+    
+    const isRateLimit = error?.status === 429 || 
+                        (error?.message && (error.message.includes("429") || error.message.includes("Quota exceeded") || error.message.includes("Too Many Requests")));
+    const isOverloaded = error?.status === 503 || 
+                         (error?.message && error.message.includes("503"));
+    
+    let feedbackStr = "⚠️ AI evaluation encountered an error. Please try again in a moment.";
+    if (isRateLimit) feedbackStr = "⚠️ AI Rate Limit Exceeded. You have made too many requests in a short time. Please wait a minute and try again.";
+    if (isOverloaded) feedbackStr = "⚠️ AI Server is currently overloaded (503). Spikes in demand are temporary. Please try again in a few seconds.";
+
     return {
-      correctness: 5,
-      explanationScore: 5,
-      feedback: "AI evaluation encountered an error. Your submission has been saved.",
-      strengths: "Submission recorded.",
-      improvements: "Please try again if you'd like detailed feedback.",
+      correctness: 0,
+      explanationScore: 0,
+      isCheating: false,
+      feedback: feedbackStr,
+      strengths: "None (Error)",
+      improvements: "Try again later.",
       skillsImproved: defaultSkills,
       model: "Error",
+      isError: true,
     };
   }
 }

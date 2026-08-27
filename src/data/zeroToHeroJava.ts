@@ -1,17 +1,62 @@
-export interface ZeroToHeroQuestion {
+export type Challenge = {
   id: number;
   title: string;
   category: string;
-  categoryIndex: number; // 1 to 10
+  categoryIndex: number;
   categoryName: string;
   slug: string;
   difficulty: "easy" | "medium" | "hard" | "expert";
   description: string;
   expectedBehavior: string;
   starterCode: string;
-  hints: string[];
-  active: boolean; // true for first 25 questions
+  testCases?: { input: string; expectedOutput: string }[];
   explanationQuestions?: string[];
+  hints: string[];
+  active: boolean;
+};
+
+// Generate tailored explanation questions based on the topic
+function getQuestionsForTitle(title: string): string[] {
+  const t = title.toLowerCase();
+  let q1 = "What is the time and space complexity of your solution, and why?";
+  let q2 = "Can you walk through your algorithm step-by-step?";
+  
+  if (t.includes('array')) {
+    q1 = "How did you manage the array indices to avoid out-of-bounds exceptions?";
+    if (t.includes('sort')) q2 = "Which sorting approach did you take, and what is its worst-case performance?";
+    else if (t.includes('sum')) q2 = "Did you use a brute-force approach, or something more optimized like two pointers/hashing?";
+    else q2 = "Did you perform this operation in-place, or did you allocate extra memory?";
+  } else if (t.includes('string') || t.includes('anagram') || t.includes('palindrome') || t.includes('word')) {
+    q1 = "Strings are immutable in Java. How did you ensure your solution doesn't create unnecessary objects?";
+    q2 = "Did you use a StringBuilder or char array? Why?";
+  } else if (t.includes('linked list') || t.includes('node')) {
+    q1 = "How do you handle edge cases like an empty list or a list with only one node?";
+    if (t.includes('reverse') || t.includes('sort')) q2 = "Did you manipulate the node values or the actual pointers?";
+    else q2 = "Did you need to keep a reference to the previous node or use a slow/fast pointer technique?";
+  } else if (t.includes('stack') || t.includes('queue') || t.includes('parentheses') || t.includes('postfix')) {
+    q1 = "Which underlying data structure (array, linked list, or deque) did you use and why?";
+    q2 = "How did you handle underflow (popping/dequeuing when empty) or overflow conditions?";
+  } else if (t.includes('tree') || t.includes('bst') || t.includes('lca')) {
+    q1 = "Did you choose a recursive or an iterative approach for this? What are the tradeoffs here?";
+    q2 = "What is the worst-case time complexity if the tree is highly skewed (looks like a linked list)?";
+  } else if (t.includes('hash') || t.includes('duplicate') || t.includes('frequency') || t.includes('cache')) {
+    q1 = "How does your solution handle potential hash collisions?";
+    q2 = "What is the tradeoff between the O(1) time complexity of a HashSet/HashMap and the memory space it requires?";
+  } else if (t.includes('recursion') || t.includes('maze') || t.includes('queen') || t.includes('sudoku') || t.includes('subset') || t.includes('permutation')) {
+    q1 = "What is the base case that stops your recursive calls?";
+    q2 = "How deep can your recursion stack get, and is there a risk of a StackOverflowError?";
+  } else if (t.includes('dp') || t.includes('subsequence') || t.includes('stairs') || t.includes('knapsack') || t.includes('path') || t.includes('robber')) {
+    q1 = "Did you use memoization (top-down) or tabulation (bottom-up)? Why?";
+    q2 = "Can you describe the state representation and the transition formula for your DP approach?";
+  } else if (t.includes('design') || t.includes('system') || t.includes('implement')) {
+    q1 = "What data structures did you choose to back this system and why?";
+    q2 = "How would your design handle concurrent access from multiple threads?";
+  } else {
+    q1 = "Can you explain the core logic of your algorithm step-by-step?";
+    q2 = "Are there any edge cases (like null inputs or negative numbers) that could break your solution?";
+  }
+
+  return [q1, q2];
 }
 
 export interface ZeroToHeroCategory {
@@ -46,13 +91,16 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     difficulty: "easy",
     description: "Write a standard Java program that prints 'Hello, World!' to the console output.",
     expectedBehavior: "Output exactly 'Hello, World!' using System.out.println().",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Write code here to print Hello, World!\n        System.out.println("Hello, World!");\n    }\n}`,
+    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Write code here to print Hello, World!\n        \n    }\n}`,
     hints: ["Use System.out.println() inside the main method.", "Ensure exact string casing and punctuation."],
     active: true,
     explanationQuestions: [
       "What is the purpose of 'public' in the class definition?",
       "Why must the main method be 'static'?",
       "What does 'String[] args' represent?"
+    ],
+    testCases: [
+      { input: "", expectedOutput: "Hello, World!" }
     ]
   },
   {
@@ -64,10 +112,19 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q2-swap-two-numbers",
     difficulty: "easy",
     description: "Swap two integer variables `a` and `b` without introducing a temporary third variable.",
-    expectedBehavior: "After swap operations using addition/subtraction or bitwise XOR, `a` holds initial `b` value and `b` holds initial `a` value.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        int a = 5;\n        int b = 10;\n        System.out.println("Before: a = " + a + ", b = " + b);\n        \n        // Swap without third variable\n        a = a + b;\n        b = a - b;\n        a = a - b;\n        \n        System.out.println("After: a = " + a + ", b = " + b);\n    }\n}`,
+    expectedBehavior: "Read two integers from stdin, swap them, and print 'a = {val}, b = {val}'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int a = scanner.nextInt();\n        int b = scanner.nextInt();\n        \n        // Swap without third variable\n        \n        System.out.println("a = " + a + ", b = " + b);\n    }\n}`,
     hints: ["Addition approach: a = a + b; b = a - b; a = a - b;", "XOR approach: a = a ^ b; b = a ^ b; a = a ^ b;"],
     active: true,
+    explanationQuestions: [
+      "Can you explain the mathematical approach you used to swap the numbers?",
+      "What happens if 'a' and 'b' are extremely large? Is there a risk of integer overflow in your solution?"
+    ],
+    testCases: [
+      { input: "5\n10", expectedOutput: "a = 10, b = 5" },
+      { input: "100\n-50", expectedOutput: "a = -50, b = 100" },
+      { input: "0\n0", expectedOutput: "a = 0, b = 0" }
+    ]
   },
   {
     id: 3,
@@ -78,10 +135,21 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q3-even-or-odd",
     difficulty: "easy",
     description: "Given an integer `n`, determine if it is Even or Odd using arithmetic operators.",
-    expectedBehavior: "Print 'Even' if n % 2 == 0, otherwise print 'Odd'.",
-    starterCode: `public class Main {\n    public static boolean isEven(int n) {\n        // Return true if even, false if odd\n        return n % 2 == 0;\n    }\n    public static void main(String[] args) {\n        int num = 42;\n        System.out.println(num + " is " + (isEven(num) ? "Even" : "Odd"));\n    }\n}`,
+    expectedBehavior: "Read an integer from stdin and print 'Even' if n % 2 == 0, otherwise print 'Odd'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static boolean isEven(int n) {\n        // Return true if even, false if odd\n        return false;\n    }\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int num = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Use the modulus operator % 2.", "Alternatively check the least significant bit with (n & 1) == 0."],
     active: true,
+    testCases: [
+      { input: "42", expectedOutput: "Even" },
+      { input: "7", expectedOutput: "Odd" },
+      { input: "0", expectedOutput: "Even" },
+      { input: "-5", expectedOutput: "Odd" }
+    ],
+    explanationQuestions: [
+      "What is the difference between using modulo (%) and bitwise AND (&) for this check?",
+      "Why does modulo arithmetic sometimes behave unexpectedly with negative numbers?",
+      "Is bitwise AND faster than modulo?"
+    ]
   },
   {
     id: 4,
@@ -92,10 +160,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q4-largest-of-three",
     difficulty: "easy",
     description: "Write a function to return the largest of three integers `a`, `b`, and `c`.",
-    expectedBehavior: "Return the maximum value among three numbers.",
-    starterCode: `public class Main {\n    public static int findMax(int a, int b, int c) {\n        // Implement logic to find max\n        int max = a;\n        if (b > max) max = b;\n        if (c > max) max = c;\n        return max;\n    }\n    public static void main(String[] args) {\n        System.out.println("Max of 10, 25, 15 is: " + findMax(10, 25, 15));\n    }\n}`,
+    expectedBehavior: "Read three integers from stdin and print the maximum value.",
+    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Write your logic here to find and print the largest number\n    }\n}`,
     hints: ["You can use conditional if-else statements or Math.max(a, Math.max(b, c))."],
     active: true,
+    testCases: [
+      { input: "10\n25\n15", expectedOutput: "25" },
+      { input: "-5\n-1\n-10", expectedOutput: "-1" },
+      { input: "7\n7\n7", expectedOutput: "7" }
+    ],
+    explanationQuestions: [
+      "How would you scale this to find the largest of N numbers?",
+      "Can you write this using a single line with nested ternary operators?",
+      "What happens if all three numbers are equal?"
+    ]
   },
   {
     id: 5,
@@ -106,10 +184,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q5-positive-negative-zero",
     difficulty: "easy",
     description: "Determine whether a given number is positive (> 0), negative (< 0), or zero (== 0).",
-    expectedBehavior: "Return 'Positive', 'Negative', or 'Zero'.",
-    starterCode: `public class Main {\n    public static String checkNumber(int n) {\n        if (n > 0) return "Positive";\n        if (n < 0) return "Negative";\n        return "Zero";\n    }\n    public static void main(String[] args) {\n        System.out.println("-7 is " + checkNumber(-7));\n    }\n}`,
+    expectedBehavior: "Read an integer from stdin and print 'Positive', 'Negative', or 'Zero'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Use if-else ladder."],
     active: true,
+    testCases: [
+      { input: "42", expectedOutput: "Positive" },
+      { input: "-7", expectedOutput: "Negative" },
+      { input: "0", expectedOutput: "Zero" }
+    ],
+    explanationQuestions: [
+      "What happens if the number is exactly at the limit of an integer size?",
+      "Why might using if-else blocks be better than multiple independent if statements?",
+      "How does Java handle negative zero (-0.0) for floating points?"
+    ]
   },
   {
     id: 6,
@@ -120,10 +208,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q6-factorial",
     difficulty: "easy",
     description: "Calculate n! (n factorial) for a non-negative integer n.",
-    expectedBehavior: "Return factorial of n. Handle 0! = 1.",
-    starterCode: `public class Main {\n    public static long factorial(int n) {\n        long result = 1;\n        for (int i = 1; i <= n; i++) {\n            result *= i;\n        }\n        return result;\n    }\n    public static void main(String[] args) {\n        System.out.println("5! = " + factorial(5));\n    }\n}`,
+    expectedBehavior: "Read a non-negative integer n from stdin and print its factorial. Handle 0! = 1.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here. (Hint: Use 'long' for the result)\n    }\n}`,
     hints: ["Use a loop from 1 to n or recursion.", "Use `long` to prevent overflow for numbers > 12."],
     active: true,
+    testCases: [
+      { input: "5", expectedOutput: "120" },
+      { input: "0", expectedOutput: "1" },
+      { input: "10", expectedOutput: "3628800" }
+    ],
+    explanationQuestions: [
+      "What is the maximum factorial you can calculate using a standard 32-bit integer?",
+      "Why might an iterative approach be preferred over recursion for factorials?",
+      "How would you handle extremely large factorials like 100!"
+    ]
   },
   {
     id: 7,
@@ -134,10 +232,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q7-fibonacci-series",
     difficulty: "easy",
     description: "Generate the first N terms of the Fibonacci sequence starting from 0, 1.",
-    expectedBehavior: "Print first N Fibonacci terms (e.g. N=7 -> 0 1 1 2 3 5 8).",
-    starterCode: `public class Main {\n    public static void printFibonacci(int n) {\n        int a = 0, b = 1;\n        for (int i = 0; i < n; i++) {\n            System.out.print(a + " ");\n            int next = a + b;\n            a = b;\n            b = next;\n        }\n        System.out.println();\n    }\n    public static void main(String[] args) {\n        printFibonacci(7);\n    }\n}`,
+    expectedBehavior: "Read N from stdin and print the first N Fibonacci terms space-separated.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Maintain two variables `a` and `b` and update `next = a + b`."],
     active: true,
+    testCases: [
+      { input: "7", expectedOutput: "0 1 1 2 3 5 8" },
+      { input: "1", expectedOutput: "0" },
+      { input: "5", expectedOutput: "0 1 1 2 3" }
+    ],
+    explanationQuestions: [
+      "What is the time complexity of a recursive Fibonacci approach versus an iterative one?",
+      "How can memoization (caching) improve the performance of Fibonacci generation?",
+      "What is the Golden Ratio and how does it relate to this sequence?"
+    ]
   },
   {
     id: 8,
@@ -148,10 +256,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q8-reverse-number",
     difficulty: "easy",
     description: "Given an integer n, reverse its digits (e.g. 1234 -> 4321).",
-    expectedBehavior: "Return integer with reversed digits.",
-    starterCode: `public class Main {\n    public static int reverse(int n) {\n        int rev = 0;\n        while (n != 0) {\n            int digit = n % 10;\n            rev = rev * 10 + digit;\n            n /= 10;\n        }\n        return rev;\n    }\n    public static void main(String[] args) {\n        System.out.println("Reverse of 12345: " + reverse(12345));\n    }\n}`,
+    expectedBehavior: "Read an integer n from stdin and print it with reversed digits.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Extract last digit with `% 10` and append to reverse variable `rev = rev * 10 + digit`."],
     active: true,
+    testCases: [
+      { input: "12345", expectedOutput: "54321" },
+      { input: "100", expectedOutput: "1" },
+      { input: "0", expectedOutput: "0" }
+    ],
+    explanationQuestions: [
+      "How do you handle trailing zeros when reversing a number?",
+      "What happens if reversing the number causes integer overflow?",
+      "Why use a while loop instead of a for loop here?"
+    ]
   },
   {
     id: 9,
@@ -162,10 +280,21 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q9-palindrome-number",
     difficulty: "easy",
     description: "Check whether a given integer reads the same backwards as forwards.",
-    expectedBehavior: "Return true if n is a palindrome (e.g. 121, 1331), false otherwise.",
-    starterCode: `public class Main {\n    public static boolean isPalindrome(int n) {\n        int original = n;\n        int rev = 0;\n        while (n > 0) {\n            rev = rev * 10 + (n % 10);\n            n /= 10;\n        }\n        return original == rev;\n    }\n    public static void main(String[] args) {\n        System.out.println("Is 121 Palindrome? " + isPalindrome(121));\n    }\n}`,
+    expectedBehavior: "Read an integer n from stdin and print 'true' if it is a palindrome, otherwise 'false'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Reverse the number and compare with original."],
     active: true,
+    testCases: [
+      { input: "121", expectedOutput: "true" },
+      { input: "-121", expectedOutput: "false" },
+      { input: "10", expectedOutput: "false" },
+      { input: "1331", expectedOutput: "true" }
+    ],
+    explanationQuestions: [
+      "Why is converting the number to a string often considered less efficient?",
+      "Can you check if a number is a palindrome by only reversing half of it?",
+      "How do negative numbers behave in this context?"
+    ]
   },
   {
     id: 10,
@@ -176,10 +305,21 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q10-check-prime",
     difficulty: "easy",
     description: "Determine if a number n > 1 is a prime number (divisible only by 1 and itself).",
-    expectedBehavior: "Return true if prime, false otherwise.",
-    starterCode: `public class Main {\n    public static boolean isPrime(int n) {\n        if (n <= 1) return false;\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) return false;\n        }\n        return true;\n    }\n    public static void main(String[] args) {\n        System.out.println("Is 29 Prime? " + isPrime(29));\n    }\n}`,
+    expectedBehavior: "Read an integer n from stdin and print 'true' if it is prime, otherwise 'false'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Iterate up to sqrt(n). If any number divides n, it is not prime."],
     active: true,
+    testCases: [
+      { input: "29", expectedOutput: "true" },
+      { input: "4", expectedOutput: "false" },
+      { input: "1", expectedOutput: "false" },
+      { input: "97", expectedOutput: "true" }
+    ],
+    explanationQuestions: [
+      "Why do we only need to check for factors up to the square root of the number?",
+      "What are the edge cases for prime number checking (e.g., 0, 1, negative numbers)?",
+      "How can you optimize this further by skipping even numbers?"
+    ]
   },
   {
     id: 11,
@@ -190,10 +330,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q11-primes-in-range",
     difficulty: "easy",
     description: "Print all prime numbers between a given range [start, end].",
-    expectedBehavior: "Output list of prime numbers in range.",
-    starterCode: `public class Main {\n    public static void printPrimes(int start, int end) {\n        for (int i = Math.max(2, start); i <= end; i++) {\n            boolean prime = true;\n            for (int j = 2; j * j <= i; j++) {\n                if (i % j == 0) { prime = false; break; }\n            }\n            if (prime) System.out.print(i + " ");\n        }\n        System.out.println();\n    }\n    public static void main(String[] args) {\n        printPrimes(10, 30);\n    }\n}`,
+    expectedBehavior: "Read start and end from stdin, and print all prime numbers in the range, separated by spaces.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int start = scanner.nextInt();\n        int end = scanner.nextInt();\n        \n        // Write your logic here to print primes separated by space\n    }\n}`,
     hints: ["Use nested loops or helper isPrime function."],
     active: true,
+    testCases: [
+      { input: "10\n30", expectedOutput: "11 13 17 19 23 29" },
+      { input: "1\n10", expectedOutput: "2 3 5 7" },
+      { input: "20\n25", expectedOutput: "23" }
+    ],
+    explanationQuestions: [
+      "What is the Sieve of Eratosthenes and how does it improve finding prime ranges?",
+      "What is the time complexity of checking every number individually?",
+      "How does space complexity factor into range-based prime generation?"
+    ]
   },
   {
     id: 12,
@@ -204,10 +354,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q12-gcd-hcf",
     difficulty: "easy",
     description: "Find the Greatest Common Divisor (GCD) of two integers `a` and `b` using Euclidean algorithm.",
-    expectedBehavior: "Return the largest integer that divides both a and b.",
-    starterCode: `public class Main {\n    public static int gcd(int a, int b) {\n        while (b != 0) {\n            int temp = b;\n            b = a % b;\n            a = temp;\n        }\n        return a;\n    }\n    public static void main(String[] args) {\n        System.out.println("GCD(48, 18) = " + gcd(48, 18));\n    }\n}`,
+    expectedBehavior: "Read a and b from stdin, calculate and print their GCD.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int a = scanner.nextInt();\n        int b = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Euclidean algorithm: gcd(a, b) = gcd(b, a % b)."],
     active: true,
+    testCases: [
+      { input: "48\n18", expectedOutput: "6" },
+      { input: "54\n24", expectedOutput: "6" },
+      { input: "7\n13", expectedOutput: "1" }
+    ],
+    explanationQuestions: [
+      "What is the Euclidean algorithm for finding the GCD?",
+      "How does the modulo-based Euclidean algorithm compare to the subtraction-based one?",
+      "Can GCD be used to simplify fractions in a program?"
+    ]
   },
   {
     id: 13,
@@ -218,10 +378,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q13-lcm",
     difficulty: "easy",
     description: "Calculate the Least Common Multiple (LCM) of two numbers `a` and `b`.",
-    expectedBehavior: "Return LCM using the formula (a * b) / GCD(a, b).",
-    starterCode: `public class Main {\n    public static int gcd(int a, int b) {\n        return b == 0 ? a : gcd(b, a % b);\n    }\n    public static int lcm(int a, int b) {\n        return (a * b) / gcd(a, b);\n    }\n    public static void main(String[] args) {\n        System.out.println("LCM(12, 18) = " + lcm(12, 18));\n    }\n}`,
+    expectedBehavior: "Read a and b from stdin, calculate and print their LCM.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int a = scanner.nextInt();\n        int b = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Formula: LCM(a, b) = (a * b) / GCD(a, b)."],
     active: true,
+    testCases: [
+      { input: "12\n18", expectedOutput: "36" },
+      { input: "3\n4", expectedOutput: "12" },
+      { input: "7\n14", expectedOutput: "14" }
+    ],
+    explanationQuestions: [
+      "How does the formula (A * B) / GCD(A, B) help in finding the LCM?",
+      "Why might the multiplication step cause an integer overflow?",
+      "How would you find the LCM of an array of numbers?"
+    ]
   },
   {
     id: 14,
@@ -232,10 +402,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q14-count-digits",
     difficulty: "easy",
     description: "Count the total number of digits in an integer n.",
-    expectedBehavior: "Return digit count (e.g. 9842 -> 4).",
-    starterCode: `public class Main {\n    public static int countDigits(int n) {\n        if (n == 0) return 1;\n        int count = 0;\n        n = Math.abs(n);\n        while (n > 0) {\n            count++;\n            n /= 10;\n        }\n        return count;\n    }\n    public static void main(String[] args) {\n        System.out.println("Digits in 9842: " + countDigits(9842));\n    }\n}`,
+    expectedBehavior: "Read an integer from stdin and print the total number of digits.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Divide by 10 continuously or use (int)Math.log10(n) + 1."],
     active: true,
+    testCases: [
+      { input: "9842", expectedOutput: "4" },
+      { input: "0", expectedOutput: "1" },
+      { input: "-55", expectedOutput: "2" }
+    ],
+    explanationQuestions: [
+      "Why does dividing by 10 continuously count the digits?",
+      "Can you solve this mathematically using logarithms instead of a loop?",
+      "How do negative numbers affect the digit count?"
+    ]
   },
   {
     id: 15,
@@ -246,10 +426,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q15-sum-of-digits",
     difficulty: "easy",
     description: "Calculate the sum of all digits of a given integer n.",
-    expectedBehavior: "Return sum of digits (e.g. 1234 -> 1+2+3+4 = 10).",
-    starterCode: `public class Main {\n    public static int sumDigits(int n) {\n        int sum = 0;\n        while (n != 0) {\n            sum += Math.abs(n % 10);\n            n /= 10;\n        }\n        return sum;\n    }\n    public static void main(String[] args) {\n        System.out.println("Sum of digits in 1234: " + sumDigits(1234));\n    }\n}`,
+    expectedBehavior: "Read an integer from stdin and print the sum of its digits.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Add `n % 10` to sum in each iteration."],
     active: true,
+    testCases: [
+      { input: "1234", expectedOutput: "10" },
+      { input: "5", expectedOutput: "5" },
+      { input: "-55", expectedOutput: "10" }
+    ],
+    explanationQuestions: [
+      "What does the modulo 10 operation extract from the number?",
+      "Is there a recursive way to find the sum of digits?",
+      "What if the number is stored as a string instead of an int?"
+    ]
   },
   {
     id: 16,
@@ -260,10 +450,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q16-armstrong-number",
     difficulty: "easy",
     description: "Check if a number of k digits equals the sum of its digits each raised to the k-th power (e.g. 153 = 1^3 + 5^3 + 3^3).",
-    expectedBehavior: "Return true if Armstrong number, false otherwise.",
-    starterCode: `public class Main {\n    public static boolean isArmstrong(int n) {\n        int temp = n;\n        int digits = String.valueOf(n).length();\n        int sum = 0;\n        while (temp > 0) {\n            int d = temp % 10;\n            sum += Math.pow(d, digits);\n            temp /= 10;\n        }\n        return sum == n;\n    }\n    public static void main(String[] args) {\n        System.out.println("Is 153 Armstrong? " + isArmstrong(153));\n    }\n}`,
+    expectedBehavior: "Read an integer from stdin and print 'true' if it is an Armstrong number, otherwise 'false'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Find number of digits k first, then sum d^k for each digit."],
     active: true,
+    testCases: [
+      { input: "153", expectedOutput: "true" },
+      { input: "370", expectedOutput: "true" },
+      { input: "123", expectedOutput: "false" }
+    ],
+    explanationQuestions: [
+      "What defines an Armstrong number (Narcissistic number)?",
+      "Why is it important to count the total digits first?",
+      "Can you use the Math.pow() function, and what are its performance implications?"
+    ]
   },
   {
     id: 17,
@@ -274,10 +474,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q17-perfect-number",
     difficulty: "easy",
     description: "Check if a number equals the sum of its proper positive divisors (excluding itself e.g. 6 = 1 + 2 + 3).",
-    expectedBehavior: "Return true if perfect, false otherwise.",
-    starterCode: `public class Main {\n    public static boolean isPerfect(int n) {\n        if (n <= 1) return false;\n        int sum = 1;\n        for (int i = 2; i * i <= n; i++) {\n            if (n % i == 0) {\n                sum += i;\n                if (i * i != n) sum += n / i;\n            }\n        }\n        return sum == n;\n    }\n    public static void main(String[] args) {\n        System.out.println("Is 28 Perfect? " + isPerfect(28));\n    }\n}`,
+    expectedBehavior: "Read an integer from stdin and print 'true' if it is a perfect number, otherwise 'false'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Sum proper divisors up to sqrt(n)."],
     active: true,
+    testCases: [
+      { input: "28", expectedOutput: "true" },
+      { input: "6", expectedOutput: "true" },
+      { input: "12", expectedOutput: "false" }
+    ],
+    explanationQuestions: [
+      "What is a perfect number and how does it relate to its divisors?",
+      "Do we need to check divisors up to N, or is N/2 sufficient?",
+      "Are all known perfect numbers even?"
+    ]
   },
   {
     id: 18,
@@ -288,10 +498,19 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q18-multiplication-tables",
     difficulty: "easy",
     description: "Print the multiplication table for a given integer n up to 10.",
-    expectedBehavior: "Print lines like 'N x 1 = N' up to 'N x 10 = N*10'.",
-    starterCode: `public class Main {\n    public static void printTable(int n) {\n        for (int i = 1; i <= 10; i++) {\n            System.out.println(n + " x " + i + " = " + (n * i));\n        }\n    }\n    public static void main(String[] args) {\n        printTable(5);\n    }\n}`,
+    expectedBehavior: "Read an integer N from stdin and print its multiplication table from 1 to 10. Format: 'N x i = Result'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Use a loop from 1 to 10."],
     active: true,
+    testCases: [
+      { input: "5", expectedOutput: "5 x 1 = 5\n5 x 2 = 10\n5 x 3 = 15\n5 x 4 = 20\n5 x 5 = 25\n5 x 6 = 30\n5 x 7 = 35\n5 x 8 = 40\n5 x 9 = 45\n5 x 10 = 50" },
+      { input: "2", expectedOutput: "2 x 1 = 2\n2 x 2 = 4\n2 x 3 = 6\n2 x 4 = 8\n2 x 5 = 10\n2 x 6 = 12\n2 x 7 = 14\n2 x 8 = 16\n2 x 9 = 18\n2 x 10 = 20" }
+    ],
+    explanationQuestions: [
+      "How do nested loops help when printing tables for multiple numbers?",
+      "What is the time complexity of printing an N x M table?",
+      "How would you format the output to align perfectly in columns?"
+    ]
   },
   {
     id: 19,
@@ -302,10 +521,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q19-number-pyramid",
     difficulty: "easy",
     description: "Print a centered number pyramid pattern of height N.",
-    expectedBehavior: "Print formatted pyramid with spaces and numbers.",
-    starterCode: `public class Main {\n    public static void printPyramid(int n) {\n        for (int i = 1; i <= n; i++) {\n            for (int s = 1; s <= n - i; s++) System.out.print(" ");\n            for (int j = 1; j <= i; j++) System.out.print(j + " ");\n            System.out.println();\n        }\n    }\n    public static void main(String[] args) {\n        printPyramid(5);\n    }\n}`,
+    expectedBehavior: "Read N from stdin and print a centered number pyramid.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Use nested loops for leading spaces and numbers."],
     active: true,
+    testCases: [
+      { input: "3", expectedOutput: "  1 \n 1 2 \n1 2 3 \n" },
+      { input: "2", expectedOutput: " 1 \n1 2 \n" },
+      { input: "4", expectedOutput: "   1 \n  1 2 \n 1 2 3 \n1 2 3 4 \n" }
+    ],
+    explanationQuestions: [
+      "How do outer loops and inner loops coordinate to form pyramid patterns?",
+      "Why is keeping track of whitespace crucial for pyramid shapes?",
+      "How would you invert the pyramid to point downwards?"
+    ]
   },
   {
     id: 20,
@@ -316,10 +545,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q20-star-patterns",
     difficulty: "easy",
     description: "Print a right-angled star triangle pattern of N rows.",
-    expectedBehavior: "Row i prints i stars.",
-    starterCode: `public class Main {\n    public static void printStars(int n) {\n        for (int i = 1; i <= n; i++) {\n            for (int j = 1; j <= i; j++) {\n                System.out.print("*");\n            }\n            System.out.println();\n        }\n    }\n    public static void main(String[] args) {\n        printStars(5);\n    }\n}`,
+    expectedBehavior: "Read N from stdin and print a right-angled star triangle pattern of N rows.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Outer loop for rows, inner loop for column stars."],
     active: true,
+    testCases: [
+      { input: "3", expectedOutput: "*\n**\n***" },
+      { input: "1", expectedOutput: "*" },
+      { input: "5", expectedOutput: "*\n**\n***\n****\n*****" }
+    ],
+    explanationQuestions: [
+      "What is the relationship between the row number and the number of stars?",
+      "How do you construct an empty box pattern with borders only?",
+      "Is it possible to use a single loop and string manipulation for patterns?"
+    ]
   },
 
   // ── 2. Arrays (21–45) ──
@@ -332,10 +571,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q21-largest-element-array",
     difficulty: "easy",
     description: "Find and return the maximum element present in an integer array.",
-    expectedBehavior: "Return max value in array.",
-    starterCode: `public class Main {\n    public static int findMax(int[] arr) {\n        int max = arr[0];\n        for (int val : arr) {\n            if (val > max) max = val;\n        }\n        return max;\n    }\n    public static void main(String[] args) {\n        int[] arr = {14, 5, 89, 32, 7};\n        System.out.println("Largest element: " + findMax(arr));\n    }\n}`,
+    expectedBehavior: "Read array length N, then N integers. Print the maximum value.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[] arr = new int[n];\n        for (int i = 0; i < n; i++) {\n            arr[i] = scanner.nextInt();\n        }\n        \n        // Write your logic here to find and print max\n    }\n}`,
     hints: ["Initialize max to arr[0] and iterate."],
     active: true,
+    testCases: [
+      { input: "5\n14 5 89 32 7", expectedOutput: "89" },
+      { input: "3\n-5 -10 -2", expectedOutput: "-2" },
+      { input: "1\n42", expectedOutput: "42" }
+    ],
+    explanationQuestions: [
+      "How do you initialize the 'max' variable safely? (e.g. Integer.MIN_VALUE)",
+      "What is the time complexity to find the maximum in an unsorted array?",
+      "Can you find the largest element in O(log N) if the array is sorted?"
+    ]
   },
   {
     id: 22,
@@ -346,10 +595,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q22-smallest-element-array",
     difficulty: "easy",
     description: "Find and return the minimum element present in an integer array.",
-    expectedBehavior: "Return min value in array.",
-    starterCode: `public class Main {\n    public static int findMin(int[] arr) {\n        int min = arr[0];\n        for (int val : arr) {\n            if (val < min) min = val;\n        }\n        return min;\n    }\n    public static void main(String[] args) {\n        int[] arr = {14, 5, 89, 32, 7};\n        System.out.println("Smallest element: " + findMin(arr));\n    }\n}`,
+    expectedBehavior: "Read array length N, then N integers. Print the minimum value.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[] arr = new int[n];\n        for (int i = 0; i < n; i++) {\n            arr[i] = scanner.nextInt();\n        }\n        \n        // Write your logic here to find and print min\n    }\n}`,
     hints: ["Initialize min to arr[0] and compare."],
     active: true,
+    testCases: [
+      { input: "5\n14 5 89 32 7", expectedOutput: "5" },
+      { input: "3\n-5 -10 -2", expectedOutput: "-10" },
+      { input: "1\n42", expectedOutput: "42" }
+    ],
+    explanationQuestions: [
+      "Why initialize 'min' with the first element instead of 0?",
+      "What happens if the array is empty?",
+      "How can you find both the min and max in a single pass?"
+    ]
   },
   {
     id: 23,
@@ -360,10 +619,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q23-second-largest-element",
     difficulty: "easy",
     description: "Find the second largest distinct element in an array in O(n) time.",
-    expectedBehavior: "Return second largest distinct integer.",
-    starterCode: `public class Main {\n    public static int secondLargest(int[] arr) {\n        int first = Integer.MIN_VALUE, second = Integer.MIN_VALUE;\n        for (int num : arr) {\n            if (num > first) {\n                second = first;\n                first = num;\n            } else if (num > second && num != first) {\n                second = num;\n            }\n        }\n        return second;\n    }\n    public static void main(String[] args) {\n        int[] arr = {12, 35, 1, 10, 34, 1};\n        System.out.println("Second Largest: " + secondLargest(arr));\n    }\n}`,
+    expectedBehavior: "Read N, then N integers. Print the second largest distinct integer.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[] arr = new int[n];\n        for (int i = 0; i < n; i++) {\n            arr[i] = scanner.nextInt();\n        }\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Keep track of `first` and `second` in a single pass."],
     active: true,
+    testCases: [
+      { input: "6\n12 35 1 10 34 1", expectedOutput: "34" },
+      { input: "4\n10 10 10 5", expectedOutput: "5" },
+      { input: "3\n-2 -5 -1", expectedOutput: "-2" }
+    ],
+    explanationQuestions: [
+      "How can you find the second largest element in a single pass (O(N))?",
+      "What happens if all elements in the array are identical?",
+      "Why is sorting the array first (O(N log N)) less optimal here?"
+    ]
   },
   {
     id: 24,
@@ -374,10 +643,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q24-find-duplicates",
     difficulty: "easy",
     description: "Find all duplicate values present in an array.",
-    expectedBehavior: "Return list/set of duplicate numbers.",
-    starterCode: `import java.util.*;\n\npublic class Main {\n    public static Set<Integer> findDuplicates(int[] arr) {\n        Set<Integer> seen = new HashSet<>();\n        Set<Integer> duplicates = new HashSet<>();\n        for (int num : arr) {\n            if (!seen.add(num)) duplicates.add(num);\n        }\n        return duplicates;\n    }\n    public static void main(String[] args) {\n        int[] arr = {1, 2, 3, 2, 4, 5, 1};\n        System.out.println("Duplicates: " + findDuplicates(arr));\n    }\n}`,
+    expectedBehavior: "Read N, then N integers. Print duplicate numbers separated by space.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[] arr = new int[n];\n        for (int i = 0; i < n; i++) {\n            arr[i] = scanner.nextInt();\n        }\n        \n        // Write your logic here. (Print duplicates separated by a space)\n    }\n}`,
     hints: ["Use a HashSet to track seen elements."],
     active: true,
+    testCases: [
+      { input: "7\n1 2 3 2 4 5 1", expectedOutput: "2 1" },
+      { input: "5\n1 2 2 3 4", expectedOutput: "2" },
+      { input: "4\n1 2 3 4", expectedOutput: "" }
+    ],
+    explanationQuestions: [
+      "How can a HashSet or HashMap optimize finding duplicates?",
+      "What is the limitation of using nested loops (O(N^2)) for finding duplicates?",
+      "If the array contains numbers from 1 to N, can you find duplicates without extra space?"
+    ]
   },
   {
     id: 25,
@@ -388,10 +667,20 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q25-remove-duplicates",
     difficulty: "easy",
     description: "Remove duplicate values from a sorted array in-place or return a clean distinct array.",
-    expectedBehavior: "Return distinct element count or new array with duplicates removed.",
-    starterCode: `import java.util.*;\n\npublic class Main {\n    public static int[] removeDuplicates(int[] arr) {\n        Set<Integer> set = new LinkedHashSet<>();\n        for (int val : arr) set.add(val);\n        int[] res = new int[set.size()];\n        int idx = 0;\n        for (int val : set) res[idx++] = val;\n        return res;\n    }\n    public static void main(String[] args) {\n        int[] arr = {1, 1, 2, 2, 3, 4, 4, 5};\n        System.out.println("Unique array: " + Arrays.toString(removeDuplicates(arr)));\n    }\n}`,
+    expectedBehavior: "Read N, then N sorted integers. Remove duplicates and print the unique elements space-separated.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[] arr = new int[n];\n        for (int i = 0; i < n; i++) {\n            arr[i] = scanner.nextInt();\n        }\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Use LinkedHashSet for maintaining order or two pointers if array is sorted."],
     active: true,
+    testCases: [
+      { input: "8\n1 1 2 2 3 4 4 5", expectedOutput: "1 2 3 4 5" },
+      { input: "3\n1 1 1", expectedOutput: "1" },
+      { input: "5\n1 2 3 4 5", expectedOutput: "1 2 3 4 5" }
+    ],
+    explanationQuestions: [
+      "How does using a HashSet easily remove duplicates?",
+      "If the array is sorted, how can the Two-Pointer technique do this in-place?",
+      "What happens to the remaining empty slots if you do it in-place?"
+    ]
   },
 
   // ── Questions 26–150 placeholders for full syllabus track visibility ──
@@ -414,7 +703,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Correct algorithmic solution in Java.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 3. Strings (46–70) ──
@@ -438,7 +728,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Correct string algorithm.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 4. Linked List (71–85) ──
@@ -460,7 +751,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Correct pointer manipulation in Java.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 5. Stack & Queue (86–100) ──
@@ -481,7 +773,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Correct LIFO/FIFO execution.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 6. Trees & BST (101–115) ──
@@ -503,7 +796,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Correct tree traversal / property validation.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 7. Hashing (116–125) ──
@@ -523,7 +817,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "O(1) hash map operations.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 8. Recursion & Backtracking (126–135) ──
@@ -543,7 +838,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Correct recursive depth-first search logic.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: getQuestionsForTitle(title),
+    active: true,
   })),
 
   // ── 9. Dynamic Programming (136–145) ──
@@ -563,7 +859,11 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Optimal subproblem lookup / tabulation solution.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: [
+      "What is the time complexity of your solution and why?",
+      "Can you walk through your algorithm step-by-step?"
+    ],
+    active: true,
   })),
 
   // ── 10. Advanced Problems (146–150) ──
@@ -582,6 +882,10 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     expectedBehavior: "Clean object oriented / multithreaded architecture.",
     starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
     hints: ["Will be unlocked in next draft update."],
-    active: false,
+    explanationQuestions: [
+      "What is the time complexity of your solution and why?",
+      "Can you walk through your algorithm step-by-step?"
+    ],
+    active: true,
   })),
 ];
