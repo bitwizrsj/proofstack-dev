@@ -7,14 +7,14 @@ import fs from "fs";
 const execAsync = promisify(exec);
 
 export async function POST(req: Request) {
+  let currentCwd = process.cwd();
   try {
     const { command, cwd = process.cwd() } = await req.json();
+    currentCwd = cwd;
 
     if (!command) {
       return NextResponse.json({ error: "Command is required" }, { status: 400 });
     }
-
-    let currentCwd = cwd;
 
     // Handle `cd` command manually because it affects the state which must be sent back to client
     if (command.trim().startsWith("cd ")) {
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       error: error.message, 
       stdout: error.stdout || "", 
       stderr: error.stderr || error.message || "", 
-      cwd: cwd
+      cwd: currentCwd
     });
   }
 }

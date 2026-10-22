@@ -154,7 +154,7 @@ async function runSandboxExecution(slug: string, files: Record<string, string>) 
   if (slug === "cors-preflight-failing") {
     // Parse origins
     let origins: string[] = [];
-    const originMatch = code.match(/allow_origins\s*=\s*\[(.*?)\]/s);
+    const originMatch = code.match(/allow_origins\s*=\s*\[([\s\S]*?)\]/);
     if (originMatch && originMatch[1]) {
       origins = originMatch[1]
         .split(",")

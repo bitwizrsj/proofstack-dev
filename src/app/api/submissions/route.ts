@@ -116,7 +116,7 @@ export async function POST(req: Request) {
             actualOutput: result.stdout,
             passed: casePassed,
             stderr: result.stderr,
-            isHidden: tc.isHidden ?? false,
+            isHidden: (tc as any).isHidden ?? false,
           });
 
           if (!casePassed) allPassed = false;

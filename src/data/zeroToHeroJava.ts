@@ -9,12 +9,13 @@ export type Challenge = {
   description: string;
   expectedBehavior: string;
   starterCode: string;
-  testCases?: { input: string; expectedOutput: string }[];
+  testCases?: { input: string; expectedOutput: string; isHidden?: boolean }[];
   explanationQuestions?: string[];
   hints: string[];
   active: boolean;
   previewImage?: string;
 };
+export type ZeroToHeroQuestion = Challenge;
 
 // Generate tailored explanation questions based on the topic
 function getQuestionsForTitle(title: string): string[] {

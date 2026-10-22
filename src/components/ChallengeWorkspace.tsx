@@ -91,6 +91,16 @@ const sandpackLightTheme = {
   },
 };
 
+interface TestCaseItem {
+  input?: string;
+  expectedOutput?: string;
+  actualOutput?: string;
+  passed?: boolean;
+  isHidden?: boolean;
+  stderr?: string;
+  [key: string]: any;
+}
+
 export default function ChallengeWorkspace({ challenge, completedSlugs: initialCompletedSlugs = [] }: { challenge: Challenge; completedSlugs?: string[] }) {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
@@ -124,7 +134,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
   const currentIndex = useMemo(() => allQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, allQuestions]);
   const prevSlug = currentTrackIndex > 0 ? trackQuestions[currentTrackIndex - 1].slug : null;
   const nextSlug = currentTrackIndex !== -1 && currentTrackIndex < trackQuestions.length - 1 ? trackQuestions[currentTrackIndex + 1].slug : null;
-  const explanationQuestions = currentIndex !== -1 ? allQuestions[currentIndex].explanationQuestions || [] : [];
+  const explanationQuestions: string[] = currentIndex !== -1 ? (allQuestions[currentIndex] as any).explanationQuestions || [] : [];
 
   const initialCode = useMemo(() => {
     if (typeof window !== "undefined") {
@@ -215,7 +225,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [evalResult, setEvalResult] = useState<any>(null);
-  const [testResults, setTestResults] = useState<any[]>([]);
+  const [testResults, setTestResults] = useState<TestCaseItem[]>([]);
   const [activeTestTab, setActiveTestTab] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<"output" | "testcases" | "terminal">("output");
   const [showExplorer, setShowExplorer] = useState(false);
@@ -295,10 +305,10 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     }
   };
 
-  const hintsList = typeof challenge.hints === "string" ? JSON.parse(challenge.hints || "[]") : (challenge.hints || []);
-  const tagsList = typeof challenge.tags === "string" ? JSON.parse(challenge.tags || "[]") : (challenge.tags || []);
+  const hintsList: string[] = typeof challenge.hints === "string" ? JSON.parse(challenge.hints || "[]") : (challenge.hints || []);
+  const tagsList: string[] = typeof challenge.tags === "string" ? JSON.parse(challenge.tags || "[]") : (challenge.tags || []);
   const sourceQ = currentTrackIndex !== -1 ? trackQuestions[currentTrackIndex] : (currentIndex !== -1 ? allQuestions[currentIndex] : null);
-  const testCases = sourceQ?.testCases || [];
+  const testCases: TestCaseItem[] = (sourceQ as any)?.testCases || [];
 
   const [completedSlugs, setCompletedSlugs] = useState<string[]>(() => {
     const list = [...(initialCompletedSlugs || [])];
@@ -773,7 +783,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                 {hintsOpen && (
                   hintsList.length > 0
                     ? <ul className="space-y-1.5 pl-3 border-l-2 border-amber-500/30">
-                      {hintsList.map((h, i) => <li key={i} className="text-[11px] text-amber-500 font-mono leading-relaxed">{h}</li>)}
+                      {hintsList.map((h: string, i: number) => <li key={i} className="text-[11px] text-amber-500 font-mono leading-relaxed">{h}</li>)}
                     </ul>
                     : <p className="text-[11px] text-[#71717a] font-mono">No hints available.</p>
                 )}
@@ -812,7 +822,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               )}
 
               <div className="flex flex-wrap gap-1">
-                {tagsList.map((tag) => (
+                {tagsList.map((tag: string) => (
                   <span
                     key={tag}
                     className={`text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded ${
@@ -980,7 +990,6 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                               showTabs={false}
                               style={{ height: "100%" }}
                               initMode="immediate"
-                              autocompletion
                             />
                           </div>
                         </div>
@@ -1073,7 +1082,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                         <div className={`flex items-center gap-1 px-3 py-2 border-b overflow-x-auto ${
                           isLight ? "border-[#E2E8F0] bg-[#F0F2F5]" : "border-[#333333] bg-[#1a1a1a]"
                         }`}>
-                          {(testResults.length > 0 ? testResults : testCases.filter(tc => !tc.isHidden)).map((tc, i) => {
+                          {(testResults.length > 0 ? testResults : testCases.filter((tc: TestCaseItem) => !tc.isHidden)).map((tc: TestCaseItem, i: number) => {
                             const ran = testResults.length > 0;
                             const passed = ran ? testResults[i]?.passed : null;
                             return (
@@ -1100,7 +1109,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                               </button>
                             );
                           })}
-                          {testResults.length === 0 && testCases.filter(tc => tc.isHidden).length > 0 && (
+                          {testResults.length === 0 && testCases.filter((tc: TestCaseItem) => tc.isHidden).length > 0 && (
                             <span className={`text-[10px] font-mono ml-2 ${isLight ? "text-[#64748B]" : "text-[#555562]"}`}>
                               + {testCases.filter(tc => tc.isHidden).length} hidden cases run on submit
                             </span>
@@ -1165,7 +1174,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                               </>
                             );
                           })() : (() => {
-                            const tc = testCases.filter(t => !t.isHidden)[activeTestTab];
+                            const tc = testCases.filter((t: TestCaseItem) => !t.isHidden)[activeTestTab];
                             if (!tc) return null;
                             return (
                               <>
@@ -1220,7 +1229,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                   <p className={`text-[10px] font-mono mb-2 ${isLight ? "text-[#64748B]" : "text-zinc-400"}`}>
                     Explain why this code works. Evaluated by AI Assistant.
                   </p>
-                  {explanationQuestions.map((q, i) => (
+                  {explanationQuestions.map((q: string, i: number) => (
                     <div key={i} className="space-y-2">
                       <p className={`text-[11px] leading-snug font-medium ${
                         isLight ? "text-[#1F2937]" : "text-[#d4d4d8]"

@@ -54,8 +54,8 @@ Return ONLY the raw Java code for the public class Main with the main method. Do
   try {
     execSync("npx md-to-pdf java_full_solutions.md");
     console.log("Successfully created java_full_solutions.pdf!");
-  } catch (e) {
-    console.error("Failed to convert to PDF. Ensure you have network connectivity for puppeteer.", e.message);
+  } catch (e: any) {
+    console.error("Failed to convert to PDF. Ensure you have network connectivity for puppeteer.", e?.message);
   }
 }
 

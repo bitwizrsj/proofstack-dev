@@ -5,10 +5,11 @@ async function updateMissingExplanations() {
   const dbChallenges = await prisma.challenge.findMany({ where: { category: { not: 'frontend' } } });
   
   for (const dbC of dbChallenges) {
-    if (!dbC.explanationQuestions || dbC.explanationQuestions.length === 0 || dbC.explanationQuestions === '[]') {
+    const c = dbC as any;
+    if (!c.explanationQuestions || c.explanationQuestions.length === 0 || c.explanationQuestions === '[]') {
       const sourceQ = ALL_JAVA_QUESTIONS.find(q => q.slug === dbC.slug);
       if (sourceQ && sourceQ.explanationQuestions && sourceQ.explanationQuestions.length > 0) {
-        await prisma.challenge.update({
+        await (prisma.challenge as any).update({
           where: { id: dbC.id },
           data: { explanationQuestions: JSON.stringify(sourceQ.explanationQuestions) }
         });
