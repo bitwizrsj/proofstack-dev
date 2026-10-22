@@ -3,7 +3,9 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Terminal, Play, HelpCircle, Sparkles, Clock, FileCode2, BarChart2, Activity, ChevronRight, CheckCircle2, XCircle, LayoutGrid, Columns, Rows, Mic, MicOff, Download } from "lucide-react";
+import { Terminal, Play, HelpCircle, Sparkles, Clock, FileCode2, BarChart2, Activity, ChevronRight, ChevronLeft, CheckCircle2, XCircle, LayoutGrid, Columns, Rows, Mic, MicOff, Download, Search, Sun, Moon } from "lucide-react";
+import { useTheme } from "@/components/ThemeProvider";
+import IDESkeleton from "@/components/IDESkeleton";
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
 import {
   SandpackProvider,
@@ -14,6 +16,7 @@ import {
   useActiveCode,
 } from "@codesandbox/sandpack-react";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
+import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
 
 function CodeUpdater({ onChange, slug }: { onChange: (newCode: string) => void, slug?: string }) {
   const { code } = useActiveCode();
@@ -42,20 +45,86 @@ interface Challenge {
   points: number;
 }
 
-const DIFF_CLASSES: Record<string, string> = {
+const DIFF_CLASSES_DARK: Record<string, string> = {
   easy: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
   medium: "text-amber-400 border-amber-500/30 bg-amber-500/10",
   hard: "text-rose-400 border-rose-500/30 bg-rose-500/10",
   expert: "text-purple-400 border-purple-500/30 bg-purple-500/10",
 };
 
-export default function ChallengeWorkspace({ challenge }: { challenge: Challenge }) {
-  const router = useRouter();
+const DIFF_CLASSES_LIGHT: Record<string, string> = {
+  easy: "text-emerald-700 border-emerald-300 bg-emerald-50 font-semibold",
+  medium: "text-amber-700 border-amber-300 bg-amber-50 font-semibold",
+  hard: "text-rose-700 border-rose-300 bg-rose-50 font-semibold",
+  expert: "text-purple-700 border-purple-300 bg-purple-50 font-semibold",
+};
 
-  const currentIndex = useMemo(() => ALL_JAVA_QUESTIONS.findIndex(q => q.slug === challenge.slug), [challenge.slug]);
-  const prevSlug = currentIndex > 0 ? ALL_JAVA_QUESTIONS[currentIndex - 1].slug : null;
-  const nextSlug = currentIndex !== -1 && currentIndex < ALL_JAVA_QUESTIONS.length - 1 ? ALL_JAVA_QUESTIONS[currentIndex + 1].slug : null;
-  const explanationQuestions = currentIndex !== -1 ? ALL_JAVA_QUESTIONS[currentIndex].explanationQuestions || [] : [];
+const sandpackLightTheme = {
+  colors: {
+    surface1: "#FFFFFF",
+    surface2: "#F8FAFC",
+    surface3: "#E2E8F0",
+    clickable: "#64748B",
+    base: "#1F2937",
+    disabled: "#94A3B8",
+    hover: "#1F2937",
+    accent: "#D97706",
+    error: "#DC2626",
+    errorSurface: "#FEE2E2",
+  },
+  syntax: {
+    plain: "#1F2937",
+    comment: { color: "#008000", fontStyle: "italic" },
+    keyword: "#0000FF",
+    tag: "#800000",
+    punctuation: "#1F2937",
+    definition: "#795E26",
+    property: "#001080",
+    static: "#098658",
+    string: "#A31515",
+  },
+  font: {
+    body: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    mono: '"JetBrains Mono", monospace',
+    size: "13px",
+    lineHeight: "20px",
+  },
+};
+
+export default function ChallengeWorkspace({ challenge, completedSlugs: initialCompletedSlugs = [] }: { challenge: Challenge; completedSlugs?: string[] }) {
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+  const isLight = theme === "light";
+  const diffClasses = isLight ? DIFF_CLASSES_LIGHT : DIFF_CLASSES_DARK;
+
+  const [mounted, setMounted] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setIsNavigating(false);
+  }, [challenge.slug]);
+
+  const handleNavigate = (path: string) => {
+    setIsNavigating(true);
+    router.push(path);
+  };
+
+  const allQuestions = useMemo(() => [...ALL_JAVA_QUESTIONS, ...ALL_INFOSYS_QUESTIONS], []);
+  const isJavaTrack = useMemo(() => ALL_JAVA_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
+  const isInfosysTrack = useMemo(() => ALL_INFOSYS_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
+
+  const trackQuestions = useMemo(() => {
+    if (isJavaTrack) return ALL_JAVA_QUESTIONS;
+    if (isInfosysTrack) return ALL_INFOSYS_QUESTIONS;
+    return allQuestions;
+  }, [isJavaTrack, isInfosysTrack, allQuestions]);
+
+  const currentTrackIndex = useMemo(() => trackQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, trackQuestions]);
+  const currentIndex = useMemo(() => allQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, allQuestions]);
+  const prevSlug = currentTrackIndex > 0 ? trackQuestions[currentTrackIndex - 1].slug : null;
+  const nextSlug = currentTrackIndex !== -1 && currentTrackIndex < trackQuestions.length - 1 ? trackQuestions[currentTrackIndex + 1].slug : null;
+  const explanationQuestions = currentIndex !== -1 ? allQuestions[currentIndex].explanationQuestions || [] : [];
 
   const initialCode = useMemo(() => {
     if (typeof window !== "undefined") {
@@ -76,13 +145,15 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
     codeRef.current = initialCode;
   }, [initialCode]);
 
+  const mainFileName = challenge.language === "python" ? "/Main.py" : "/Main.java";
+
   const files = useMemo(() => ({
-    "/Main.java": { code: initialCode, active: true },
+    [mainFileName]: { code: initialCode, active: true },
     "/index.html": { code: "<!-- hidden -->", hidden: true },
     "/index.js": { code: "// hidden", hidden: true },
     "/package.json": { code: "{}", hidden: true },
     "/styles.css": { code: "/* hidden */", hidden: true },
-  }), [initialCode]);
+  }), [initialCode, mainFileName]);
 
   const [explanationAnswers, setExplanationAnswers] = useState<Record<number, string>>({});
 
@@ -144,6 +215,8 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [evalResult, setEvalResult] = useState<any>(null);
+  const [testResults, setTestResults] = useState<any[]>([]);
+  const [activeTestTab, setActiveTestTab] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<"output" | "testcases" | "terminal">("output");
   const [showExplorer, setShowExplorer] = useState(false);
   const [recordingIndex, setRecordingIndex] = useState<number | null>(null);
@@ -224,19 +297,74 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
 
   const hintsList = typeof challenge.hints === "string" ? JSON.parse(challenge.hints || "[]") : (challenge.hints || []);
   const tagsList = typeof challenge.tags === "string" ? JSON.parse(challenge.tags || "[]") : (challenge.tags || []);
-  const sourceQ = currentIndex !== -1 ? ALL_JAVA_QUESTIONS[currentIndex] : null;
-  const isJavaTrack = currentIndex !== -1;
+  const sourceQ = currentTrackIndex !== -1 ? trackQuestions[currentTrackIndex] : (currentIndex !== -1 ? allQuestions[currentIndex] : null);
   const testCases = sourceQ?.testCases || [];
+
+  const [completedSlugs, setCompletedSlugs] = useState<string[]>(() => {
+    const list = [...(initialCompletedSlugs || [])];
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("proofstack_completed_slugs");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((s: string) => {
+              if (!list.includes(s)) list.push(s);
+            });
+          }
+        }
+      } catch {}
+    }
+    return list;
+  });
+
+  const completedSlugsSet = useMemo(() => new Set(completedSlugs), [completedSlugs]);
+
+  const completedCount = useMemo(() => {
+    return trackQuestions.filter(q => completedSlugsSet.has(q.slug)).length;
+  }, [trackQuestions, completedSlugsSet]);
+
+  const completedPercent = trackQuestions.length > 0 
+    ? Math.round((completedCount / trackQuestions.length) * 100) 
+    : 0;
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [sidebarFilter, setSidebarFilter] = useState<"all" | "completed" | "pending">("all");
+  const [sidebarSearch, setSidebarSearch] = useState("");
+  const activeQuestionRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (isSidebarOpen && activeQuestionRef.current) {
+      activeQuestionRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [isSidebarOpen]);
+
+  const filteredQuestions = useMemo(() => {
+    return trackQuestions.filter((q, idx) => {
+      const isDone = completedSlugsSet.has(q.slug);
+      if (sidebarFilter === "completed" && !isDone) return false;
+      if (sidebarFilter === "pending" && isDone) return false;
+      if (sidebarSearch.trim()) {
+        const term = sidebarSearch.toLowerCase();
+        const matchesNum = String(idx + 1).includes(term);
+        const matchesTitle = q.title.toLowerCase().includes(term);
+        const matchesDiff = q.difficulty?.toLowerCase().includes(term);
+        if (!matchesNum && !matchesTitle && !matchesDiff) return false;
+      }
+      return true;
+    });
+  }, [trackQuestions, completedSlugsSet, sidebarFilter, sidebarSearch]);
 
   const runDiagnostics = async (action: "run" | "submit") => {
     setBusy(true);
     setLogs([]);
     setEvalResult(null);
+    setTestResults([]);
 
     const steps = [
       "[SYSTEM] Preparing execution environment...",
       "[SYSTEM] Code compiled successfully.",
-      "[SYSTEM] Evaluating your solution with AI...",
+      ...(isInfosysTrack ? [] : ["[SYSTEM] Evaluating your solution with AI..."]),
     ];
 
     for (let i = 0; i < steps.length; i++) {
@@ -244,9 +372,12 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
       await new Promise((r) => setTimeout(r, 400));
     }
 
-    const currentExplanationPayload = explanationQuestions.length > 0 
-      ? explanationQuestions.map((q, i) => `Q: ${q}\nA: ${explanationAnswers[i] || "No answer provided"}`).join("\n\n")
-      : Object.values(explanationAnswers).filter(Boolean).join(" | ") || "No explanation provided.";
+    // For Infosys track: bypass AI evaluation
+    const currentExplanationPayload = isInfosysTrack
+      ? "Infosys track bypass"
+      : explanationQuestions.length > 0 
+        ? explanationQuestions.map((q, i) => `Q: ${q}\nA: ${explanationAnswers[i] || "No answer provided"}`).join("\n\n")
+        : Object.values(explanationAnswers).filter(Boolean).join(" | ") || "No explanation provided.";
       
     const currentHash = JSON.stringify({ code: codeRef.current, explanation: currentExplanationPayload });
     
@@ -256,7 +387,7 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
     if (action === "submit" && currentHash === lastRunHashRef.current && evalResult) {
       finalAction = "submit_cached";
       cachedResult = evalResult;
-      setLogs(prev => [...prev, "[SYSTEM] No changes detected. Using cached AI evaluation to save time..."]);
+      setLogs(prev => [...prev, "[SYSTEM] No changes detected. Using cached evaluation..."]);
     }
 
     try {
@@ -276,9 +407,15 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
 
       const result = await res.json();
       
+      if (result.testResults?.length > 0) {
+        setTestResults(result.testResults);
+        setActiveTestTab(0);
+        setActiveTab("testcases");
+      }
+
       if (!res.ok) {
         if (result.rejected) {
-          toast.error(result.feedback || "Submission rejected due to low score.");
+          toast.error(result.feedback || "Submission rejected.");
           setEvalResult(result);
           setLogs(prev => [
             ...prev,
@@ -305,15 +442,22 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
 
       if (action === "run") {
         lastRunHashRef.current = currentHash;
-        toast.info("Run complete. Check the output and feedback.");
-        setLogs(prev => [...prev, "[SYSTEM] Run complete. Remember to 'Submit' when ready!"]);
+        toast.info("Run complete. Check the test cases below.");
+        setLogs(prev => [...prev, "[SYSTEM] Run complete."]);
       } else if (result.passed) {
-        lastRunHashRef.current = null; // Clear cache on successful submit
-        toast.success("Challenge Solved! Correctness verified.");
+        lastRunHashRef.current = null;
+        toast.success("Challenge Solved! All tests passed.");
         setLogs(prev => [...prev, "[SYSTEM] Process finished with exit code 0."]);
+        setCompletedSlugs(prev => {
+          const next = Array.from(new Set([...prev, challenge.slug]));
+          try {
+            localStorage.setItem("proofstack_completed_slugs", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
       } else {
-        toast.error("Evaluation Failed. Code has unresolved bugs.");
-        setLogs(prev => [...prev, "[ERROR] Output did not match expected or code contains bugs.", "[SYSTEM] Process finished with exit code 1."]);
+        toast.error("Some test cases failed. Fix the bugs and try again.");
+        setLogs(prev => [...prev, "[ERROR] Output did not match expected.", "[SYSTEM] Process finished with exit code 1."]);
       }
     } catch (err) {
       toast.error("Submission failed.");
@@ -323,78 +467,305 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
     }
   };
 
+  if (!mounted || isNavigating) {
+    return <IDESkeleton />;
+  }
+
   return (
-    <div className="h-screen w-full bg-[#1e1e1e] flex flex-col font-sans text-[#cccccc] overflow-hidden">
+    <div className={`h-screen w-full flex flex-col font-sans overflow-hidden transition-colors ${
+      isLight ? "bg-[#F5F7FA] text-[#1F2937]" : "bg-[#1e1e1e] text-[#cccccc]"
+    }`}>
       {/* ══ TOP BAR ══ */}
-      <header className="h-[48px] border-b border-[#333333] bg-[#252526] flex items-center justify-between px-4 flex-shrink-0">
+      <header className={`h-[48px] border-b flex items-center justify-between px-4 flex-shrink-0 transition-colors ${
+        isLight ? "border-[#E2E8F0] bg-white text-[#1F2937]" : "border-[#333333] bg-[#252526]"
+      }`}>
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 font-display font-bold text-sm tracking-tight text-white">
-            <div className="w-6 h-6 bg-white text-black flex items-center justify-center rounded-sm font-black text-xs">P</div>
+          <div className={`flex items-center gap-2 font-display font-bold text-sm tracking-tight ${
+            isLight ? "text-[#1F2937]" : "text-white"
+          }`}>
+            <div className={`w-6 h-6 flex items-center justify-center rounded-sm font-black text-xs ${
+              isLight ? "bg-black text-white" : "bg-white text-black"
+            }`}>P</div>
             proofstack.dev
           </div>
-          <div className="w-px h-4 bg-[#424242]" />
+          <div className={`w-px h-4 ${isLight ? "bg-[#E2E8F0]" : "bg-[#424242]"}`} />
           <button
-            onClick={() => router.push(isJavaTrack ? "/zero-to-hero/java" : "/challenges")}
-            className="flex items-center gap-1.5 text-xs font-mono text-[#a1a1aa] hover:text-white transition-colors"
+            onClick={() => handleNavigate(isJavaTrack ? "/zero-to-hero/java" : (isInfosysTrack ? "/zero-to-hero/infosys" : "/challenges"))}
+            className={`flex items-center gap-1.5 text-xs font-mono transition-colors ${
+              isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
+            }`}
           >
             <ChevronRight size={14} className="rotate-180" />
-            {isJavaTrack ? "Java Track" : "Challenges"}
+            {isJavaTrack ? "Java Track" : (isInfosysTrack ? "Infosys Track" : "Challenges")}
           </button>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 text-[10px] font-mono text-[#71717a] mr-4">
+          <div className={`flex items-center gap-2 text-[10px] font-mono mr-2 ${
+            isLight ? "text-[#64748B]" : "text-[#71717a]"
+          }`}>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Autosaved just now
           </div>
 
-          <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-mono font-bold border ${DIFF_CLASSES[challenge.difficulty]}`}>
+          <button
+            onClick={toggleTheme}
+            className={`w-7 h-7 rounded flex items-center justify-center transition-colors mr-2 ${
+              isLight
+                ? "text-[#64748B] hover:text-[#1F2937] hover:bg-[#F0F2F5]"
+                : "text-[#a1a1aa] hover:text-white hover:bg-[#333333]"
+            }`}
+            title={isLight ? "Switch to dark mode" : "Switch to light mode"}
+            aria-label="Toggle theme"
+          >
+            {isLight ? <Moon size={15} /> : <Sun size={15} />}
+          </button>
+
+          <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-mono border ${diffClasses[challenge.difficulty] || ""}`}>
             {challenge.difficulty}
           </span>
           <button
             onClick={() => runDiagnostics("run")}
             disabled={busy}
-            className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors disabled:opacity-50"
+            className={`h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold transition-colors disabled:opacity-50 ${
+              isLight
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
+                : "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
+            }`}
           >
             <Play size={12} /> {busy ? "Running..." : "Run"}
           </button>
           <button
             onClick={() => runDiagnostics("submit")}
             disabled={busy}
-            className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50"
+            className="h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold bg-amber-500 hover:bg-amber-400 text-black transition-colors disabled:opacity-50 shadow-sm"
           >
-            <Sparkles size={12} /> Submit Report
+            <CheckCircle2 size={12} /> Submit
           </button>
         </div>
       </header>
 
       {/* ══ 3-PANEL BODY ══ */}
       <div className="flex flex-1 overflow-hidden">
+        {/* ══ QUESTIONS SIDEBAR ══ */}
+        {!isSidebarOpen ? (
+          <aside
+            onClick={() => setIsSidebarOpen(true)}
+            title={`Question Grid (${completedCount}/${trackQuestions.length} completed) · Click to expand`}
+            className={`w-12 border-r flex flex-col items-center justify-between py-3.5 cursor-pointer transition-colors select-none z-20 shrink-0 ${
+              isLight
+                ? "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]"
+                : "bg-[#1e1e1e] hover:bg-[#232325] border-[#333333]"
+            }`}
+          >
+            {/* Top: Grid Icon & Expand indicator */}
+            <div className="flex flex-col items-center gap-1.5">
+              <div className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${
+                isLight
+                  ? "bg-[#F0F2F5] text-[#64748B] hover:text-amber-600 hover:bg-amber-50"
+                  : "bg-[#28282a] group-hover:bg-amber-500/20 text-[#a1a1aa] hover:text-amber-400"
+              }`}>
+                <LayoutGrid size={16} />
+              </div>
+              <span className={`text-[9px] font-mono font-bold tracking-tight ${
+                isLight ? "text-[#64748B]" : "text-[#71717a]"
+              }`}>
+                Q-GRID
+              </span>
+            </div>
+
+            {/* Middle: Vertical progress bar & completed count */}
+            <div className="flex flex-col items-center gap-2 my-2 w-full px-2">
+              <span className={`text-[10px] font-mono font-bold ${
+                isLight ? "text-emerald-600" : "text-emerald-400"
+              }`}>
+                {completedCount}
+              </span>
+              <div className={`w-1.5 h-24 rounded-full overflow-hidden flex flex-col justify-end ${
+                isLight ? "bg-[#E2E8F0]" : "bg-[#2a2a2c]"
+              }`}>
+                <div
+                  className="w-full bg-emerald-500 transition-all duration-500 rounded-full"
+                  style={{ height: `${completedPercent}%` }}
+                />
+              </div>
+              <span className={`text-[9px] font-mono ${
+                isLight ? "text-[#64748B]" : "text-[#71717a]"
+              }`}>
+                /{trackQuestions.length}
+              </span>
+            </div>
+
+            {/* Bottom: percentage & expand arrow */}
+            <div className="flex flex-col items-center gap-1.5">
+              <span className={`text-[10px] font-mono font-bold ${
+                isLight ? "text-amber-600" : "text-amber-400"
+              }`}>
+                {completedPercent}%
+              </span>
+              <div className={`w-6 h-6 rounded flex items-center justify-center ${
+                isLight ? "bg-[#F0F2F5] text-[#64748B]" : "bg-[#28282a] text-[#a1a1aa]"
+              }`}>
+                <ChevronRight size={13} />
+              </div>
+            </div>
+          </aside>
+        ) : (
+          <aside className={`w-80 border-r flex flex-col z-20 shrink-0 h-full select-none ${
+            isLight ? "bg-white border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
+          }`}>
+            {/* Sidebar Header */}
+            <div className={`p-3.5 border-b flex items-center justify-between ${
+              isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#252526] border-[#333333]"
+            }`}>
+              <div className="flex items-center gap-2">
+                <LayoutGrid size={15} className="text-amber-500" />
+                <span className={`text-xs font-mono font-bold uppercase tracking-wider ${
+                  isLight ? "text-[#1F2937]" : "text-white"
+                }`}>
+                  {isJavaTrack ? "Java Questions" : (isInfosysTrack ? "Infosys Questions" : "Questions")}
+                </span>
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                  isLight ? "bg-[#E2E8F0] text-[#64748B]" : "bg-[#333333] text-[#a1a1aa]"
+                }`}>
+                  {trackQuestions.length}
+                </span>
+              </div>
+              <button
+                onClick={() => setIsSidebarOpen(false)}
+                title="Collapse sidebar"
+                className={`p-1 rounded transition-colors ${
+                  isLight ? "hover:bg-[#E2E8F0] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+                }`}
+              >
+                <ChevronLeft size={16} />
+              </button>
+            </div>
+
+            {/* Track Progress Bar */}
+            <div className={`w-full h-1 overflow-hidden ${
+              isLight ? "bg-[#E2E8F0]" : "bg-[#252526]"
+            }`} title={`${completedCount} / ${trackQuestions.length} completed (${completedPercent}%)`}>
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-amber-500 transition-all duration-500"
+                style={{ width: `${completedPercent}%` }}
+              />
+            </div>
+
+            {/* Filter Tabs */}
+            <div className={`p-2 border-b flex gap-1 ${
+              isLight ? "border-[#E2E8F0] bg-white" : "border-[#2e2e30] bg-[#1e1e1e]"
+            }`}>
+              {(["all", "completed", "pending"] as const).map((filter) => {
+                const count =
+                  filter === "all"
+                    ? trackQuestions.length
+                    : filter === "completed"
+                    ? completedCount
+                    : trackQuestions.length - completedCount;
+                return (
+                  <button
+                    key={filter}
+                    onClick={() => setSidebarFilter(filter)}
+                    className={`flex-1 py-1 text-[10px] font-mono rounded capitalize transition-colors ${
+                      sidebarFilter === filter
+                        ? isLight
+                          ? "bg-amber-50 text-amber-700 border border-amber-300 font-bold"
+                          : "bg-amber-500/20 text-amber-400 border border-amber-500/30 font-bold"
+                        : isLight
+                        ? "text-[#64748B] hover:bg-[#F0F2F5] hover:text-[#1F2937]"
+                        : "text-[#a1a1aa] hover:bg-[#2a2a2a] hover:text-white"
+                    }`}
+                  >
+                    {filter} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Question Number Grid */}
+            <div className="flex-1 overflow-y-auto p-3">
+              {filteredQuestions.length === 0 ? (
+                <div className={`p-6 text-center text-xs font-mono ${
+                  isLight ? "text-[#94A3B8]" : "text-[#71717a]"
+                }`}>
+                  No questions match filter
+                </div>
+              ) : (
+                <div className="grid grid-cols-6 gap-1.5">
+                  {filteredQuestions.map((q) => {
+                    const originalIndex = trackQuestions.findIndex((item) => item.slug === q.slug);
+                    const qNum = originalIndex !== -1 ? originalIndex + 1 : 1;
+                    const isCurrent = q.slug === challenge.slug;
+                    const isCompleted = completedSlugsSet.has(q.slug);
+
+                    return (
+                      <button
+                        key={q.slug}
+                        ref={isCurrent ? activeQuestionRef : null}
+                        onClick={() => {
+                          if (q.slug !== challenge.slug) {
+                            handleNavigate(`/challenges/${q.slug}`);
+                          }
+                        }}
+                        title={`#${qNum}: ${q.title} (${q.difficulty.toUpperCase()})${isCompleted ? " · Solved" : ""}`}
+                        className={`h-9 rounded flex items-center justify-center font-mono text-xs transition-all group relative ${
+                          isCurrent
+                            ? "bg-amber-500 text-black font-black ring-2 ring-amber-400/80 shadow-md scale-105 z-10"
+                            : isCompleted
+                            ? isLight
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 font-bold"
+                              : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30 font-bold"
+                            : isLight
+                            ? "bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0] hover:text-[#1F2937] hover:border-[#CBD5E1] hover:bg-[#F1F5F9]"
+                            : "bg-[#252526] text-[#888888] border border-[#333333] hover:text-white hover:border-[#555555] hover:bg-[#2e2e30]"
+                        }`}
+                      >
+                        {qNum}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+
         <PanelGroup orientation="horizontal" className="w-full h-full">
 
           {/* ═══ LEFT PANEL ═══ */}
-          <Panel defaultSize={25} minSize={20} className="flex flex-col bg-[#252526] overflow-y-auto">
+          <Panel defaultSize={25} minSize={20} className={`flex flex-col overflow-y-auto transition-colors ${
+            isLight ? "bg-white text-[#1F2937] border-r border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
+          }`}>
             <div className="p-5 space-y-6 flex-1">
-              <h1 className="font-display text-sm font-semibold text-white leading-snug tracking-tight">
-                {currentIndex !== -1 && (
-                  <span className="text-amber-400 mr-2 opacity-90">{currentIndex + 1}.</span>
+              <h1 className={`font-display text-sm font-semibold leading-snug tracking-tight ${
+                isLight ? "text-[#1F2937]" : "text-white"
+              }`}>
+                {(currentTrackIndex !== -1 ? currentTrackIndex + 1 : (currentIndex !== -1 ? currentIndex + 1 : null)) && (
+                  <span className="text-amber-500 mr-2 opacity-90">
+                    {(currentTrackIndex !== -1 ? currentTrackIndex + 1 : currentIndex + 1)}.
+                  </span>
                 )}
                 {challenge.title}
               </h1>
 
-              <p className="text-xs text-[#a1a1aa] leading-relaxed">
+              <p className={`text-xs leading-relaxed ${isLight ? "text-[#4B5563]" : "text-[#a1a1aa]"}`}>
                 {challenge.description}
               </p>
 
               <div className="space-y-2">
-                <p className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">Your Objective</p>
-                <p className="text-xs text-[#a1a1aa] leading-relaxed">{challenge.expectedBehavior}</p>
+                <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
+                  isLight ? "text-[#1F2937]" : "text-white"
+                }`}>Your Objective</p>
+                <p className={`text-xs leading-relaxed ${isLight ? "text-[#4B5563]" : "text-[#a1a1aa]"}`}>{challenge.expectedBehavior}</p>
               </div>
 
               <div className="space-y-2">
                 <button
                   onClick={() => { setHintsOpen(v => !v); setUseHint(true); }}
-                  className="flex items-center justify-between w-full text-[11px] font-mono font-bold text-white uppercase tracking-wider hover:text-amber-400 transition-colors"
+                  className={`flex items-center justify-between w-full text-[11px] font-mono font-bold uppercase tracking-wider transition-colors ${
+                    isLight ? "text-[#1F2937] hover:text-amber-600" : "text-white hover:text-amber-400"
+                  }`}
                 >
                   <span>Hints</span>
                   <ChevronRight size={13} className={`transition-transform ${hintsOpen ? "rotate-90" : ""}`} />
@@ -402,7 +773,7 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
                 {hintsOpen && (
                   hintsList.length > 0
                     ? <ul className="space-y-1.5 pl-3 border-l-2 border-amber-500/30">
-                      {hintsList.map((h, i) => <li key={i} className="text-[11px] text-amber-400/80 font-mono leading-relaxed">{h}</li>)}
+                      {hintsList.map((h, i) => <li key={i} className="text-[11px] text-amber-500 font-mono leading-relaxed">{h}</li>)}
                     </ul>
                     : <p className="text-[11px] text-[#71717a] font-mono">No hints available.</p>
                 )}
@@ -410,18 +781,30 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
 
               {testCases.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">Example I/O</p>
-                  <div className="surface border border-[#333333] rounded overflow-hidden">
-                    <div className="bg-[#1e1e1e] px-3 py-2 border-b border-[#333333] flex items-center justify-between">
-                      <span className="text-[10px] text-[#a1a1aa] font-mono uppercase tracking-wider">Input</span>
+                  <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
+                    isLight ? "text-[#1F2937]" : "text-white"
+                  }`}>Example I/O</p>
+                  <div className={`surface border rounded overflow-hidden ${
+                    isLight ? "border-[#E2E8F0] bg-white" : "border-[#333333]"
+                  }`}>
+                    <div className={`px-3 py-2 border-b flex items-center justify-between ${
+                      isLight ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]" : "bg-[#1e1e1e] border-[#333333] text-[#a1a1aa]"
+                    }`}>
+                      <span className="text-[10px] font-mono uppercase tracking-wider">Input</span>
                     </div>
-                    <div className="px-3 py-2 text-xs font-mono text-white whitespace-pre-wrap bg-[#151515]">
+                    <div className={`px-3 py-2 text-xs font-mono whitespace-pre-wrap ${
+                      isLight ? "bg-white text-[#1F2937]" : "bg-[#151515] text-white"
+                    }`}>
                       {testCases[0].input || "(No Input)"}
                     </div>
-                    <div className="bg-[#1e1e1e] px-3 py-2 border-b border-t border-[#333333] flex items-center justify-between">
-                      <span className="text-[10px] text-[#a1a1aa] font-mono uppercase tracking-wider">Expected Output</span>
+                    <div className={`px-3 py-2 border-b border-t flex items-center justify-between ${
+                      isLight ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]" : "bg-[#1e1e1e] border-[#333333] text-[#a1a1aa]"
+                    }`}>
+                      <span className="text-[10px] font-mono uppercase tracking-wider">Expected Output</span>
                     </div>
-                    <div className="px-3 py-2 text-xs font-mono text-emerald-400 whitespace-pre-wrap bg-[#151515]">
+                    <div className={`px-3 py-2 text-xs font-mono whitespace-pre-wrap ${
+                      isLight ? "bg-white text-emerald-700" : "bg-[#151515] text-emerald-400"
+                    }`}>
                       {testCases[0].expectedOutput}
                     </div>
                   </div>
@@ -430,37 +813,99 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
 
               <div className="flex flex-wrap gap-1">
                 {tagsList.map((tag) => (
-                  <span key={tag} className="text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded text-amber-400 border-amber-500/30 bg-amber-500/5">
+                  <span
+                    key={tag}
+                    className={`text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded ${
+                      isLight
+                        ? "text-amber-800 border-amber-300 bg-amber-50"
+                        : "text-amber-400 border-amber-500/30 bg-amber-500/5"
+                    }`}
+                  >
                     {tag}
                   </span>
                 ))}
               </div>
 
               {evalResult && (
-                <div className={`p-4 rounded border text-xs font-mono space-y-3 ${evalResult.passed ? "border-emerald-500/25 bg-emerald-500/5" : (evalResult.correctness >= 7 && evalResult.explanation !== undefined ? "border-amber-500/25 bg-amber-500/5" : "border-rose-500/25 bg-rose-500/5")}`}>
-                  <div className={`flex items-center gap-2 font-bold ${evalResult.passed ? "text-emerald-400" : (evalResult.correctness >= 7 && evalResult.explanation !== undefined ? "text-amber-400" : "text-rose-400")}`}>
+                <div className={`p-4 rounded border text-xs font-mono space-y-3 ${
+                  isLight
+                    ? evalResult.passed
+                      ? "border-emerald-300 bg-emerald-50/70"
+                      : evalResult.correctness >= 7 && evalResult.explanation !== undefined
+                      ? "border-amber-300 bg-amber-50/70"
+                      : "border-rose-300 bg-rose-50/70"
+                    : evalResult.passed
+                    ? "border-emerald-500/25 bg-emerald-500/5"
+                    : evalResult.correctness >= 7 && evalResult.explanation !== undefined
+                    ? "border-amber-500/25 bg-amber-500/5"
+                    : "border-rose-500/25 bg-rose-500/5"
+                }`}>
+                  <div className={`flex items-center gap-2 font-bold ${
+                    isLight
+                      ? evalResult.passed
+                        ? "text-emerald-700"
+                        : evalResult.correctness >= 7 && evalResult.explanation !== undefined
+                        ? "text-amber-700"
+                        : "text-rose-700"
+                      : evalResult.passed
+                      ? "text-emerald-400"
+                      : evalResult.correctness >= 7 && evalResult.explanation !== undefined
+                      ? "text-amber-400"
+                      : "text-rose-400"
+                  }`}>
                     {evalResult.passed ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
                     {evalResult.passed ? "PASSED" : (evalResult.correctness >= 7 && evalResult.explanation !== undefined ? "CODE PASSED, EXPLANATION FAILED" : "FAILED")}
                   </div>
-                  <p className="text-[#a1a1aa] leading-relaxed text-[10px]">{evalResult.feedback}</p>
+                  <p className={`leading-relaxed text-[10px] ${isLight ? "text-[#4B5563]" : "text-[#a1a1aa]"}`}>{evalResult.feedback}</p>
                   <div className="flex gap-4 text-[10px] font-bold">
-                    <span>Code Correctness: <span className="text-white">{evalResult.correctness}/10</span></span>
-                    {typeof evalResult.explanation === 'number' && <span>Explanation: <span className="text-white">{evalResult.explanation}/10</span></span>}
+                    {(() => {
+                      const allTests = evalResult.testResults?.length ? evalResult.testResults : testResults;
+                      const totalCount = allTests.length || testCases.length;
+                      if (totalCount > 0) {
+                        const passedCount = allTests.length > 0
+                          ? allTests.filter((tc: any) => tc.passed).length
+                          : (evalResult.passed ? totalCount : 0);
+                        return (
+                          <span>
+                            Test Cases Passed:{" "}
+                            <span className={
+                              passedCount === totalCount
+                                ? isLight ? "text-emerald-700" : "text-emerald-400"
+                                : isLight ? "text-[#1F2937]" : "text-white"
+                            }>
+                              {passedCount}/{totalCount}
+                            </span>
+                          </span>
+                        );
+                      }
+                      return <span>Code Correctness: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.correctness}/10</span></span>;
+                    })()}
+                    {typeof evalResult.explanation === 'number' && <span>Explanation: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.explanation}/10</span></span>}
                   </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-[#424242]/30 mt-2">
+                  <div className={`flex items-center justify-between pt-3 border-t mt-2 ${
+                    isLight ? "border-[#E2E8F0]" : "border-[#424242]/30"
+                  }`}>
                     {prevSlug ? (
-                      <button onClick={() => router.push(`/challenges/${prevSlug}`)} className="text-[10px] text-[#a1a1aa] hover:text-white flex items-center gap-1 transition-colors">
+                      <button onClick={() => handleNavigate(`/challenges/${prevSlug}`)} className={`text-[10px] flex items-center gap-1 transition-colors ${
+                        isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
+                      }`}>
                         <ChevronRight size={12} className="rotate-180" /> Prev Challenge
                       </button>
                     ) : <span />}
                     {nextSlug && evalResult.passed ? (
-                      <button onClick={() => router.push(`/challenges/${nextSlug}`)} className="text-[10px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 px-2 py-1.5 rounded flex items-center gap-1 transition-colors">
+                      <button onClick={() => handleNavigate(`/challenges/${nextSlug}`)} className={`text-[10px] px-2 py-1.5 rounded flex items-center gap-1 transition-colors ${
+                        isLight ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200" : "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400"
+                      }`}>
                         Next Challenge <ChevronRight size={12} />
                       </button>
                     ) : <span />}
                   </div>
                   {evalResult.passed && evalResult.submissionId && (
-                    <button onClick={() => window.open(`/report/${evalResult.submissionId}`, '_blank')} className="w-full mt-3 py-1.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 transition-colors border border-amber-500/30 flex justify-center items-center gap-1.5">
+                    <button onClick={() => window.open(`/report/${evalResult.submissionId}`, '_blank')} className={`w-full mt-3 py-1.5 rounded text-[10px] font-bold transition-colors border flex justify-center items-center gap-1.5 ${
+                      isLight
+                        ? "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300"
+                        : "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border-amber-500/30"
+                    }`}>
                        <Download size={12} /> Download PDF Report
                     </button>
                   )}
@@ -469,17 +914,23 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
             </div>
           </Panel>
 
-          <PanelResizeHandle className="w-1 bg-[#1e1e1e] hover:bg-amber-500/50 cursor-col-resize transition-colors border-l border-r border-[#333333]" />
+          <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${
+            isLight
+              ? "bg-[#E2E8F0] hover:bg-amber-500/50 border-[#CBD5E1]"
+              : "bg-[#1e1e1e] hover:bg-amber-500/50 border-[#333333]"
+          }`} />
 
           {/* ═══ CENTER PANEL (IDE) ═══ */}
-          <Panel defaultSize={explanationQuestions.length > 0 ? 55 : 75} minSize={30} className="flex flex-col min-w-0 bg-[#1e1e1e] relative">
+          <Panel defaultSize={explanationQuestions.length > 0 ? 55 : 75} minSize={30} className={`flex flex-col min-w-0 relative ${
+            isLight ? "bg-white" : "bg-[#1e1e1e]"
+          }`}>
             <SandpackProvider
               template="vanilla"
-              theme="dark"
+              theme={isLight ? (sandpackLightTheme as any) : "dark"}
               files={files}
               options={{
-                visibleFiles: ["/Main.java"],
-                activeFile: "/Main.java",
+                visibleFiles: [mainFileName],
+                activeFile: mainFileName,
               }}
             >
               <CodeUpdater onChange={(c) => { codeRef.current = c; }} slug={challenge.slug} />
@@ -487,11 +938,15 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
                 {/* TOP EDITOR */}
                 <PanelGroup orientation="vertical" className="w-full h-full">
                   <Panel defaultSize={70} minSize={20} className="flex flex-col min-h-0 w-full h-full">
-                    <div className="flex-1 relative bg-[#1e1e1e]">
+                    <div className={`flex-1 relative ${isLight ? "bg-white" : "bg-[#1e1e1e]"}`}>
                       <SandpackLayout style={{ height: "100%", background: "transparent", border: "none" }}>
                         {showExplorer && (
-                          <div className="w-48 border-r border-[#333333] h-full overflow-hidden hidden sm:flex flex-col bg-[#151515]">
-                            <div className="h-10 flex items-center bg-[#252526] text-xs font-mono text-[#a1a1aa] uppercase px-4 tracking-wider font-semibold border-b border-[#333333] flex-shrink-0">
+                          <div className={`w-48 border-r h-full overflow-hidden hidden sm:flex flex-col ${
+                            isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#151515]"
+                          }`}>
+                            <div className={`h-10 flex items-center text-xs font-mono uppercase px-4 tracking-wider font-semibold border-b flex-shrink-0 ${
+                              isLight ? "bg-[#F0F2F5] text-[#64748B] border-[#E2E8F0]" : "bg-[#252526] text-[#a1a1aa] border-[#333333]"
+                            }`}>
                               Explorer
                             </div>
                             <div className="flex-1 overflow-y-auto">
@@ -500,11 +955,16 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
                           </div>
                         )}
                         <div className="flex-1 h-full min-w-0 flex flex-col">
-                          <div className="h-10 flex items-center bg-[#252526] border-b border-[#333333] overflow-x-auto custom-scrollbar flex-shrink-0">
+                          <div className={`h-10 flex items-center border-b overflow-x-auto custom-scrollbar flex-shrink-0 ${
+                            isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#252526] border-[#333333]"
+                          }`}>
                             <button
                               onClick={() => setShowExplorer(!showExplorer)}
-                              className={`h-full flex items-center gap-1.5 px-4 text-xs font-mono cursor-pointer transition-colors border-r border-[#333333] ${showExplorer ? "text-amber-400 bg-[#1e1e1e]" : "text-[#71717a] hover:text-[#a1a1aa]"
-                                }`}
+                              className={`h-full flex items-center gap-1.5 px-4 text-xs font-mono cursor-pointer transition-colors border-r ${
+                                isLight
+                                  ? showExplorer ? "text-amber-700 bg-white border-[#E2E8F0]" : "text-[#64748B] hover:text-[#1F2937] border-[#E2E8F0]"
+                                  : showExplorer ? "text-amber-400 bg-[#1e1e1e] border-[#333333]" : "text-[#71717a] hover:text-[#a1a1aa] border-[#333333]"
+                              }`}
                               title="Toggle Explorer"
                             >
                               <FileCode2 size={16} />
@@ -520,6 +980,7 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
                               showTabs={false}
                               style={{ height: "100%" }}
                               initMode="immediate"
+                              autocompletion
                             />
                           </div>
                         </div>
@@ -527,42 +988,212 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
                     </div>
                   </Panel>
 
-                  <PanelResizeHandle className="h-1 bg-[#1e1e1e] hover:bg-amber-500/50 cursor-row-resize transition-colors border-t border-b border-[#333333]" />
+                  <PanelResizeHandle className={`h-1 cursor-row-resize transition-colors border-t border-b ${
+                    isLight ? "bg-[#E2E8F0] hover:bg-amber-500/50 border-[#CBD5E1]" : "bg-[#1e1e1e] hover:bg-amber-500/50 border-[#333333]"
+                  }`} />
 
                   {/* BOTTOM PANEL */}
-                  <Panel defaultSize={30} minSize={10} className="flex flex-col bg-[#1e1e1e] w-full h-full">
-                    <div className="flex items-center justify-between px-2 border-b border-[#333333] bg-[#252526]">
+                  <Panel defaultSize={30} minSize={10} className={`flex flex-col w-full h-full ${
+                    isLight ? "bg-white" : "bg-[#1e1e1e]"
+                  }`}>
+                    <div className={`flex items-center justify-between px-2 border-b ${
+                      isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#252526]"
+                    }`}>
                       <div className="flex items-center">
                         <button
-                          className="px-4 py-2 text-[11px] font-mono tracking-wider text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
+                          onClick={() => setActiveTab("output")}
+                          className={`px-4 py-2 text-[11px] font-mono tracking-wider transition-colors ${
+                            activeTab === "output"
+                              ? isLight ? "text-amber-700 border-b-2 border-amber-500 bg-white font-bold" : "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
+                              : isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#71717a] hover:text-[#a1a1aa]"
+                          }`}
                         >
                           Output
                         </button>
+                        {testCases.length > 0 && (
+                          <button
+                            onClick={() => setActiveTab("testcases")}
+                            className={`px-4 py-2 text-[11px] font-mono tracking-wider transition-colors flex items-center gap-1.5 ${
+                              activeTab === "testcases"
+                                ? isLight ? "text-amber-700 border-b-2 border-amber-500 bg-white font-bold" : "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
+                                : isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#71717a] hover:text-[#a1a1aa]"
+                            }`}
+                          >
+                            Test Cases
+                            {testResults.length > 0 && (
+                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                testResults.every(t => t.passed)
+                                  ? isLight ? "bg-emerald-100 text-emerald-800" : "bg-emerald-500/20 text-emerald-400"
+                                  : isLight ? "bg-rose-100 text-rose-800" : "bg-rose-500/20 text-rose-400"
+                              }`}>
+                                {testResults.filter(t => t.passed).length}/{testResults.length}
+                              </span>
+                            )}
+                          </button>
+                        )}
                       </div>
-                      <div className="text-[10px] font-mono text-[#555562] pr-2">
-                        Ln 6, Col 1  Spaces: 2  JAVA  UTF-8
+                      <div className={`text-[10px] font-mono pr-2 uppercase ${isLight ? "text-[#64748B]" : "text-[#555562]"}`}>
+                        {challenge.language || "JAVA"}  UTF-8
                       </div>
                     </div>
-                    <div className="flex-1 overflow-auto p-4 font-mono text-[11px] text-[#a1a1aa]">
-                      <div className="space-y-1">
-                        <div className="text-emerald-400 flex justify-end mb-4 font-bold text-[10px] tracking-widest">Live Execution Log</div>
-                        <div className="border border-[#333333] bg-black p-4 rounded min-h-[150px]">
-                          {logs.length > 0 ? (
-                            logs.map((l, i) => (
-                              <div key={i} className={
-                                l.includes("[ERROR]") || l.includes("Error:") || l.includes("Exception") ? "text-rose-400" :
-                                l.includes("Test Case") ? "text-blue-400 font-bold mt-2" :
-                                l.includes("Input:") ? "text-purple-400" :
-                                l.includes("Output:") ? "text-emerald-400" :
-                                l.includes("[SYSTEM]") ? "text-amber-500/80" : "text-[#a1a1aa]"
-                              }>{l}</div>
-                            ))
-                          ) : (
-                            <div className="text-[#555562] italic">No output yet. Click 'Run' to evaluate your code.</div>
+
+                    {/* OUTPUT TAB */}
+                    {activeTab === "output" && (
+                      <div className={`flex-1 overflow-auto p-4 font-mono text-[11px] ${isLight ? "text-[#1F2937]" : "text-[#a1a1aa]"}`}>
+                        <div className={`p-4 rounded min-h-[150px] border ${
+                          isLight ? "border-[#E2E8F0] bg-[#F8FAFC] shadow-inner text-[#1F2937]" : "border-[#333333] bg-black text-[#a1a1aa]"
+                        }`}>
+                            {logs.length > 0 ? (
+                              logs.map((l, i) => (
+                                <div key={i} className={
+                                  l.includes("[ERROR]") || l.includes("Error:") || l.includes("Exception")
+                                    ? isLight ? "text-rose-600 font-semibold" : "text-rose-400"
+                                    : l.includes("Test Case")
+                                    ? isLight ? "text-blue-700 font-bold mt-2" : "text-blue-400 font-bold mt-2"
+                                    : l.includes("Input:")
+                                    ? isLight ? "text-purple-700 font-medium" : "text-purple-400"
+                                    : l.includes("Output:")
+                                    ? isLight ? "text-emerald-700 font-medium" : "text-emerald-400"
+                                    : l.includes("[SYSTEM]")
+                                    ? isLight ? "text-amber-700 font-medium" : "text-amber-500/80"
+                                    : isLight ? "text-[#374151]" : "text-[#a1a1aa]"
+                                }>{l}</div>
+                              ))
+                            ) : (
+                              <div className={`italic ${isLight ? "text-[#94A3B8]" : "text-[#555562]"}`}>No output yet. Click 'Run' to evaluate your code.</div>
+                            )}
+                          </div>
+                      </div>
+                    )}
+
+                    {/* TEST CASES TAB */}
+                    {activeTab === "testcases" && (
+                      <div className="flex flex-col flex-1 min-h-0">
+                        {/* Tab bar for each test case */}
+                        <div className={`flex items-center gap-1 px-3 py-2 border-b overflow-x-auto ${
+                          isLight ? "border-[#E2E8F0] bg-[#F0F2F5]" : "border-[#333333] bg-[#1a1a1a]"
+                        }`}>
+                          {(testResults.length > 0 ? testResults : testCases.filter(tc => !tc.isHidden)).map((tc, i) => {
+                            const ran = testResults.length > 0;
+                            const passed = ran ? testResults[i]?.passed : null;
+                            return (
+                              <button
+                                key={i}
+                                onClick={() => setActiveTestTab(i)}
+                                className={`flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-mono whitespace-nowrap transition-colors ${
+                                  activeTestTab === i
+                                    ? isLight
+                                      ? "bg-white text-[#1F2937] shadow-sm border border-[#E2E8F0] font-bold"
+                                      : "bg-[#252526] text-white"
+                                    : isLight
+                                    ? "text-[#64748B] hover:text-[#1F2937] hover:bg-white/60"
+                                    : "text-[#71717a] hover:text-[#a1a1aa]"
+                                }`}
+                              >
+                                {ran && passed !== null && (
+                                  <span className={passed ? (isLight ? "text-emerald-600" : "text-emerald-400") : (isLight ? "text-rose-600" : "text-rose-400")}>
+                                    {passed ? "✓" : "✗"}
+                                  </span>
+                                )}
+                                Case {i + 1}
+                                {tc.isHidden && <span className={`text-[9px] ${isLight ? "text-[#94A3B8]" : "text-[#555562]"}`}>(hidden)</span>}
+                              </button>
+                            );
+                          })}
+                          {testResults.length === 0 && testCases.filter(tc => tc.isHidden).length > 0 && (
+                            <span className={`text-[10px] font-mono ml-2 ${isLight ? "text-[#64748B]" : "text-[#555562]"}`}>
+                              + {testCases.filter(tc => tc.isHidden).length} hidden cases run on submit
+                            </span>
                           )}
                         </div>
+
+                        {/* Test case detail */}
+                        <div className="flex-1 overflow-auto p-4 space-y-3">
+                          {testResults.length > 0 ? (() => {
+                            const tc = testResults[activeTestTab];
+                            if (!tc) return null;
+                            return (
+                              <>
+                                <div className={`flex items-center gap-2 text-xs font-mono font-bold ${
+                                  tc.passed
+                                    ? isLight ? "text-emerald-700" : "text-emerald-400"
+                                    : isLight ? "text-rose-700" : "text-rose-400"
+                                }`}>
+                                  {tc.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                                  {tc.passed ? "Accepted" : "Wrong Answer"}
+                                </div>
+                                <div className="space-y-2">
+                                  <div>
+                                    <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Input</div>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
+                                      isLight
+                                        ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#1F2937]"
+                                        : "bg-[#151515] border-[#333333] text-[#cccccc]"
+                                    }`}>{tc.input || "(none)"}</pre>
+                                  </div>
+                                  <div>
+                                    <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Expected Output</div>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
+                                      isLight
+                                        ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
+                                        : "bg-[#151515] border-emerald-500/20 text-emerald-400"
+                                    }`}>{tc.expectedOutput}</pre>
+                                  </div>
+                                  <div>
+                                    <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Your Output</div>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
+                                      isLight
+                                        ? tc.passed
+                                          ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
+                                          : "bg-rose-50/70 border-rose-300 text-rose-800"
+                                        : tc.passed
+                                        ? "bg-[#151515] border-emerald-500/20 text-emerald-400"
+                                        : "bg-[#151515] border-rose-500/20 text-rose-400"
+                                    }`}>{tc.actualOutput?.trim() || "(no output)"}</pre>
+                                  </div>
+                                  {tc.stderr && (
+                                    <div>
+                                      <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-rose-700" : "text-rose-400"}`}>Stderr</div>
+                                      <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
+                                        isLight
+                                          ? "bg-rose-50/70 border-rose-300 text-rose-800"
+                                          : "bg-[#151515] border-rose-500/20 text-rose-300"
+                                      }`}>{tc.stderr}</pre>
+                                    </div>
+                                  )}
+                                </div>
+                              </>
+                            );
+                          })() : (() => {
+                            const tc = testCases.filter(t => !t.isHidden)[activeTestTab];
+                            if (!tc) return null;
+                            return (
+                              <>
+                                <p className={`text-[11px] font-mono ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Run your code to see results.</p>
+                                <div className="space-y-2">
+                                  <div>
+                                    <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Input</div>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
+                                      isLight
+                                        ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#1F2937]"
+                                        : "bg-[#151515] border-[#333333] text-[#cccccc]"
+                                    }`}>{tc.input || "(none)"}</pre>
+                                  </div>
+                                  <div>
+                                    <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Expected Output</div>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
+                                      isLight
+                                        ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
+                                        : "bg-[#151515] border-emerald-500/20 text-emerald-400"
+                                    }`}>{tc.expectedOutput}</pre>
+                                  </div>
+                                </div>
+                              </>
+                            );
+                          })()}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </Panel>
                 </PanelGroup>
               </div>
@@ -572,29 +1203,49 @@ export default function ChallengeWorkspace({ challenge }: { challenge: Challenge
           {/* ═══ RIGHT PANEL (CONCEPT CHECKS) ═══ */}
           {explanationQuestions.length > 0 && (
             <>
-              <PanelResizeHandle className="w-1 bg-[#1e1e1e] hover:bg-amber-500/50 cursor-col-resize transition-colors border-l border-r border-[#333333]" />
-              <Panel defaultSize={20} minSize={15} className="flex flex-col bg-[#252526] min-h-0">
-                <div className="h-[36px] border-b border-[#333333] bg-[#1e1e1e] flex items-center px-4 flex-shrink-0">
-                  <span className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">Concept Checks</span>
+              <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${
+                isLight ? "bg-[#E2E8F0] border-[#CBD5E1] hover:bg-amber-500/50" : "bg-[#1e1e1e] border-[#333333] hover:bg-amber-500/50"
+              }`} />
+              <Panel defaultSize={20} minSize={15} className={`flex flex-col min-h-0 transition-colors ${
+                isLight ? "bg-white text-[#1F2937] border-l border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
+              }`}>
+                <div className={`h-[36px] border-b flex items-center px-4 flex-shrink-0 ${
+                  isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
+                }`}>
+                  <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
+                    isLight ? "text-[#1F2937]" : "text-white"
+                  }`}>Concept Checks</span>
                 </div>
                 <div className="p-4 overflow-y-auto space-y-5 flex-1">
-                  <p className="text-[10px] text-zinc-400 font-mono mb-2">
+                  <p className={`text-[10px] font-mono mb-2 ${isLight ? "text-[#64748B]" : "text-zinc-400"}`}>
                     Explain why this code works. Evaluated by AI Assistant.
                   </p>
                   {explanationQuestions.map((q, i) => (
                     <div key={i} className="space-y-2">
-                      <p className="text-[11px] text-[#d4d4d8] leading-snug font-medium">{q}</p>
+                      <p className={`text-[11px] leading-snug font-medium ${
+                        isLight ? "text-[#1F2937]" : "text-[#d4d4d8]"
+                      }`}>{q}</p>
                       <div className="relative">
                         <textarea
                           value={explanationAnswers[i] || ""}
                           onChange={(e) => setExplanationAnswers(prev => ({ ...prev, [i]: e.target.value }))}
                           placeholder="Your answer... (or use the microphone to dictate)"
-                          className="w-full bg-[#1e1e1e] border border-[#333333] rounded px-3 py-2 text-[11px] text-[#e3e3e3] placeholder-[#71717a] focus:outline-none focus:border-emerald-500/50 resize-none font-mono pb-8"
+                          className={`w-full rounded px-3 py-2 text-[11px] resize-none font-mono pb-8 focus:outline-none transition-colors ${
+                            isLight
+                              ? "bg-[#F8FAFC] border border-[#E2E8F0] text-[#1F2937] placeholder-[#94A3B8] focus:border-amber-500 focus:bg-white"
+                              : "bg-[#1e1e1e] border border-[#333333] text-[#e3e3e3] placeholder-[#71717a] focus:border-emerald-500/50"
+                          }`}
                           rows={4}
                         />
                         <button
                           onClick={() => toggleRecording(i)}
-                          className={`absolute bottom-2 right-2 p-1.5 rounded-full transition-colors ${recordingIndex === i ? "bg-rose-500/20 text-rose-500 animate-pulse" : "bg-[#252526] text-[#71717a] hover:text-white border border-[#333333]"}`}
+                          className={`absolute bottom-2 right-2 p-1.5 rounded-full transition-colors ${
+                            recordingIndex === i
+                              ? "bg-rose-500/20 text-rose-500 animate-pulse"
+                              : isLight
+                              ? "bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937] border border-[#E2E8F0] hover:bg-[#E2E8F0]"
+                              : "bg-[#252526] text-[#71717a] hover:text-white border border-[#333333]"
+                          }`}
                           title={recordingIndex === i ? "Stop Dictation" : "Start Dictation"}
                         >
                           {recordingIndex === i ? <Mic size={14} /> : <MicOff size={14} />}

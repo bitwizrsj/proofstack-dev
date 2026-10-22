@@ -14,6 +14,8 @@ export default async function ZeroToHeroPage() {
   const session = await getServerSession(authOptions);
   const passedSlugs = new Set<string>();
 
+  const validSlugs = new Set(ALL_JAVA_QUESTIONS.map(q => q.slug));
+
   if (session?.user?.email) {
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
@@ -26,7 +28,9 @@ export default async function ZeroToHeroPage() {
     });
     if (user) {
       user.evaluations.forEach(ev => {
-        if (ev.challenge?.slug) passedSlugs.add(ev.challenge.slug);
+        if (ev.challenge?.slug && validSlugs.has(ev.challenge.slug)) {
+          passedSlugs.add(ev.challenge.slug);
+        }
       });
     }
   }

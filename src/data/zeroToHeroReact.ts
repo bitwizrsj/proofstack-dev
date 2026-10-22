@@ -61,6 +61,7 @@ export const ALL_REACT_QUESTIONS: Challenge[] = [
     hints: ["Check the test file to see exactly what output is expected."],
     explanationQuestions: getReactQuestionsForTitle(title),
     active: true,
+    previewImage: `https://placehold.co/600x400/252526/38bdf8?text=${encodeURIComponent(title.split(' ').join('+'))}`,
   })),
 
   // ── 2. State & Hooks ──
@@ -92,6 +93,7 @@ export const ALL_REACT_QUESTIONS: Challenge[] = [
     hints: ["Check the test file to see exactly what output is expected."],
     explanationQuestions: getReactQuestionsForTitle(title),
     active: true,
+    previewImage: `https://placehold.co/600x400/252526/38bdf8?text=${encodeURIComponent(title.split(' ').join('+'))}`,
   })),
 
   // ── 3. Context & Refs ──
@@ -118,6 +120,7 @@ export const ALL_REACT_QUESTIONS: Challenge[] = [
     hints: ["Check the test file to see exactly what output is expected."],
     explanationQuestions: getReactQuestionsForTitle(title),
     active: true,
+    previewImage: `https://placehold.co/600x400/252526/38bdf8?text=${encodeURIComponent(title.split(' ').join('+'))}`,
   })),
 
   // ── 4. Performance & Advanced ──
@@ -144,5 +147,6 @@ export const ALL_REACT_QUESTIONS: Challenge[] = [
     hints: ["Check the test file to see exactly what output is expected."],
     explanationQuestions: getReactQuestionsForTitle(title),
     active: true,
+    previewImage: `https://placehold.co/600x400/252526/38bdf8?text=${encodeURIComponent(title.split(' ').join('+'))}`,
   }))
 ];

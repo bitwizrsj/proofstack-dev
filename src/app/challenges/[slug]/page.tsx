@@ -4,8 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import ChallengeWorkspace from "@/components/ChallengeWorkspace";
 import ReactWorkspace from "@/components/ReactWorkspace";
+import InfosysWorkspace from "@/components/InfosysWorkspace";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
+import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
 
 export default async function ChallengeDetailPage({
   params,
@@ -66,6 +68,28 @@ export default async function ChallengeDetailPage({
             estimatedMinutes: 15,
           },
         });
+      } else {
+        const infosysQ = ALL_INFOSYS_QUESTIONS.find((q) => q.slug === slug);
+        if (infosysQ) {
+          challenge = await prisma.challenge.create({
+            data: {
+              slug: infosysQ.slug,
+              title: infosysQ.title,
+              difficulty: infosysQ.difficulty,
+              category: infosysQ.category,
+              challengeType: "debug_fix",
+              language: "python", // Defaulting to Python for Infosys questions based on starterCode provided
+              description: infosysQ.description,
+              expectedBehavior: infosysQ.expectedBehavior,
+              starterCode: infosysQ.starterCode,
+              hints: JSON.stringify(infosysQ.hints),
+              tags: JSON.stringify(["infosys", "zero-to-hero", infosysQ.category]),
+              skillTags: JSON.stringify(["backend", "debugging", "algorithm"]),
+              points: 100,
+              estimatedMinutes: 30,
+            },
+          });
+        }
       }
     }
   }
@@ -75,7 +99,34 @@ export default async function ChallengeDetailPage({
   }
 
   const isReact = challenge.tags?.includes("react") || challenge.language === "javascript" || challenge.language === "typescript";
+  const isInfosys = challenge.tags?.includes("infosys");
 
-  return isReact ? <ReactWorkspace challenge={challenge} /> : <ChallengeWorkspace challenge={challenge} />;
+  if (isInfosys) {
+    return <InfosysWorkspace challenge={challenge} />;
+  }
+
+  let completedSlugs: string[] = [];
+  if (session?.user?.email) {
+    const userWithEvals = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      include: {
+        evaluations: {
+          where: { passed: true },
+          include: { challenge: true },
+        },
+      },
+    });
+    if (userWithEvals?.evaluations) {
+      completedSlugs = userWithEvals.evaluations
+        .map((e) => e.challenge?.slug)
+        .filter((s): s is string => Boolean(s));
+    }
+  }
+
+  return isReact ? (
+    <ReactWorkspace challenge={challenge} />
+  ) : (
+    <ChallengeWorkspace challenge={challenge} completedSlugs={completedSlugs} />
+  );
 }
 

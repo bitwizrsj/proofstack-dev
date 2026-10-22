@@ -11,9 +11,9 @@
   --radius: 4px;
 
   /* Surfaces */
-  --bg:        #f5f5f5;
+  --bg:        #ffffff;
   --surface:   #ffffff;
-  --surface-2: #f0f0f0;
+  --surface-2: #fafafa;
   --gap-line:  rgba(0, 0, 0, 0.08);
 
   /* Text */
@@ -289,10 +289,60 @@ h1, h2, h3, h4, h5, h6, .font-display {
   color: #050505;
 }
 
-::-webkit-scrollbar       { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: var(--scroll-track); }
-::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 0; }
-::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+/* Modern sleek scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+html:not(.dark) * {
+  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 150ms ease;
+}
+
+html:not(.dark) ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+html:not(.dark) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: #f59e0b;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
 /* ==========================================================================
    Tailwind-based text/border helpers — let Tailwind dark: variants work
@@ -304,3 +354,113 @@ h1, h2, h3, h4, h5, h6, .font-display {
 .text-fg-subtle { color: var(--fg-subtle); }
 .border-theme   { border-color: var(--border); }
 .border-theme-subtle { border-color: var(--border-subtle); }
+
+/* ==========================================================================
+   Sandpack IDE Light Theme Overrides
+   ========================================================================== */
+html:not(.dark) .sp-wrapper {
+  --sp-colors-surface1: #FFFFFF;
+  --sp-colors-surface2: #F8FAFC;
+  --sp-colors-surface3: #E2E8F0;
+  --sp-colors-clickable: #64748B;
+  --sp-colors-base: #1F2937;
+  --sp-colors-disabled: #94A3B8;
+  --sp-colors-hover: #1F2937;
+  --sp-colors-accent: #D97706;
+}
+
+html:not(.dark) .sp-layout {
+  background: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+}
+
+html:not(.dark) .sp-tabs {
+  background: #F8FAFC !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+}
+
+html:not(.dark) .sp-tab-button {
+  color: #64748B !important;
+  background: transparent !important;
+}
+
+html:not(.dark) .sp-tab-button[data-active="true"] {
+  color: #1F2937 !important;
+  background: #FFFFFF !important;
+  border-bottom: 2px solid #D97706 !important;
+}
+
+html:not(.dark) .sp-cm,
+html:not(.dark) .cm-editor,
+html:not(.dark) .cm-scroller {
+  background: #FFFFFF !important;
+  color: #1F2937 !important;
+}
+
+html:not(.dark) .cm-gutters {
+  background: #F8FAFC !important;
+  color: #94A3B8 !important;
+  border-right: 1px solid #E2E8F0 !important;
+}
+
+html:not(.dark) .cm-activeLine,
+html:not(.dark) .cm-activeLineGutter {
+  background: #F1F5F9 !important;
+}
+
+html:not(.dark) .cm-selectionBackground,
+html:not(.dark) .cm-content ::selection {
+  background: #BAD6FC !important;
+}
+
+html:not(.dark) .sp-file-explorer {
+  background: #F8FAFC !important;
+  color: #1F2937 !important;
+}
+
+/* VS Code Light+ inspired syntax highlighting */
+html:not(.dark) .cm-line {
+  color: #1F2937 !important;
+}
+
+html:not(.dark) .sp-cm .cm-cursor,
+html:not(.dark) .cm-cursor {
+  border-left-color: #1F2937 !important;
+}
+
+html:not(.dark) .sp-cm [class*="tok-keyword"],
+html:not(.dark) .cm-editor [class*="tok-keyword"] {
+  color: #0000FF !important;
+  font-weight: 600;
+}
+
+html:not(.dark) .sp-cm [class*="tok-comment"],
+html:not(.dark) .cm-editor [class*="tok-comment"] {
+  color: #008000 !important;
+  font-style: italic;
+}
+
+html:not(.dark) .sp-cm [class*="tok-string"],
+html:not(.dark) .cm-editor [class*="tok-string"] {
+  color: #A31515 !important;
+}
+
+html:not(.dark) .sp-cm [class*="tok-number"],
+html:not(.dark) .cm-editor [class*="tok-number"] {
+  color: #098658 !important;
+}
+
+html:not(.dark) .sp-cm [class*="tok-variableName"],
+html:not(.dark) .cm-editor [class*="tok-variableName"] {
+  color: #1F2937 !important;
+}
+
+html:not(.dark) .sp-cm [class*="tok-typeName"],
+html:not(.dark) .cm-editor [class*="tok-typeName"] {
+  color: #267F99 !important;
+}
+
+html:not(.dark) .sp-cm [class*="tok-definition"],
+html:not(.dark) .cm-editor [class*="tok-definition"] {
+  color: #795E26 !important;
+}

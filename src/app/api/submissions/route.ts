@@ -3,9 +3,10 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 import { evaluateSubmission, getSkillsForChallenge } from "@/lib/ai";
-import { executeJavaCode } from "@/lib/piston";
+import { executeJavaCode, executePythonCode, executeCCode } from "@/lib/piston";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
+import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
 
 // Map skill keys to User model field names
 const SKILL_FIELD_MAP: Record<string, string> = {
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { challengeId, code, explanation, usedHint, usedAiAssist, aiAssistPrompts, action, cachedResult, isReact } =
+    const { challengeId, code, explanation, usedHint, usedAiAssist, aiAssistPrompts, action, cachedResult, isReact, language } =
       await req.json();
 
     if (!challengeId || !explanation) {
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
     let skillsImproved: string[] = [];
     let stdout = "";
     let model = "";
+    let testResults: { input: string; expectedOutput: string; actualOutput: string; passed: boolean; stderr: string; isHidden: boolean }[] = [];
 
     if (action === "submit_cached" && cachedResult) {
       passed = cachedResult.passed;
@@ -72,84 +74,113 @@ export async function POST(req: Request) {
       stdout = cachedResult.stdout;
       model = cachedResult.model;
     } else {
-      // 1. Find the question context (Java or React)
-      const questionData = [...ALL_JAVA_QUESTIONS, ...ALL_REACT_QUESTIONS].find(q => q.slug === challenge.slug);
+      // 1. Find the question context (Java, React, or Infosys)
+      const questionData = [...ALL_JAVA_QUESTIONS, ...ALL_REACT_QUESTIONS, ...ALL_INFOSYS_QUESTIONS].find(q => q.slug === challenge.slug);
       const testCases = questionData?.testCases || [];
 
       let isCodeCorrect = false;
       let combinedStdout = "";
       
-      // 3. Execution (Piston for Java, Skip for React frontend client evaluation)
+      const isInfosysBypass = explanation === "Infosys track bypass";
+      const activeTestCases = action === "run" ? testCases.filter((tc: any) => !tc.isHidden) : testCases;
+
+      // Execution (Piston for Java/Python/C, Skip for React frontend client evaluation)
       if (isReact) {
         stdout = "Client-side compilation and tests executed in Sandpack.";
-        isCodeCorrect = true; // Assume client passed if submitted
-      } else if (testCases.length > 0) {
-        // Execute via Piston for each test case
+        isCodeCorrect = true;
+      } else if (activeTestCases.length > 0) {
         let allPassed = true;
-        for (let i = 0; i < testCases.length; i++) {
+        for (let i = 0; i < activeTestCases.length; i++) {
           if (i > 0) {
-            // Delay to respect Piston public API rate limits (2 req/sec)
             await new Promise(resolve => setTimeout(resolve, 600));
           }
-          const tc = testCases[i];
-          const result = await executeJavaCode(code || "", tc.input);
+          const tc = activeTestCases[i];
+          const execLang = language || challenge.language;
+          const result = execLang === "python" 
+            ? await executePythonCode(code || "", tc.input) 
+            : execLang === "c" 
+            ? await executeCCode(code || "", tc.input)
+            : await executeJavaCode(code || "", tc.input);
           
           const runOut = result.stdout.trim();
           const expOut = tc.expectedOutput.trim();
-          
+          const casePassed = runOut === expOut && result.code === 0;
+
           combinedStdout += `Test Case ${i + 1}:\nInput: ${tc.input || "(none)"}\nOutput: ${result.stdout || "(none)"}`;
           if (result.stderr) combinedStdout += `\nError: ${result.stderr}`;
           combinedStdout += `\n\n`;
 
-          if (runOut !== expOut || result.code !== 0) {
-            allPassed = false;
-          }
+          testResults.push({
+            input: tc.input,
+            expectedOutput: tc.expectedOutput,
+            actualOutput: result.stdout,
+            passed: casePassed,
+            stderr: result.stderr,
+            isHidden: tc.isHidden ?? false,
+          });
+
+          if (!casePassed) allPassed = false;
         }
         isCodeCorrect = allPassed;
       }
 
-      // Call AI to evaluate explanation ONLY
-      const evaluationResult = await evaluateSubmission(
-        challenge,
-        code || "",
-        explanation,
-        { usedAiAssist, aiPrompts: aiAssistPrompts ?? 0 }
-      );
+      stdout = activeTestCases.length > 0 ? combinedStdout.trim() : "";
 
-      explanationScore = evaluationResult.explanationScore;
-      finalFeedback = evaluationResult.feedback;
-      strengths = evaluationResult.strengths;
-      improvements = evaluationResult.improvements;
-      skillsImproved = evaluationResult.skillsImproved;
-      model = evaluationResult.model;
+      // Skip AI evaluation for Infosys bypass — rely purely on test execution
+      if (isInfosysBypass) {
+        finalCorrectness = isCodeCorrect ? 10 : 0;
+        explanationScore = 10; // bypass
+        finalFeedback = isCodeCorrect
+          ? "✅ All test cases passed!"
+          : "❌ Some test cases failed. Check your output against the expected values.";
+        strengths = "";
+        improvements = "";
+        skillsImproved = [];
+        model = "none";
+        passed = isCodeCorrect;
+      } else {
+        // Call AI to evaluate explanation ONLY
+        const evaluationResult = await evaluateSubmission(
+          challenge,
+          code || "",
+          explanation,
+          { usedAiAssist, aiPrompts: aiAssistPrompts ?? 0 }
+        );
 
-      if (evaluationResult.isError) {
-        return NextResponse.json({
-          passed: false,
-          rejected: false,
-          feedback: evaluationResult.feedback,
-          correctness: 0,
-          explanation: 0,
-          strengths: evaluationResult.strengths,
-          improvements: evaluationResult.improvements,
-          skillsImproved: evaluationResult.skillsImproved,
-          stdout: testCases.length > 0 ? combinedStdout.trim() : "",
-          model: evaluationResult.model,
-          isRunOnly: action === "run",
-        });
+        explanationScore = evaluationResult.explanationScore;
+        finalFeedback = evaluationResult.feedback;
+        strengths = evaluationResult.strengths;
+        improvements = evaluationResult.improvements;
+        skillsImproved = evaluationResult.skillsImproved;
+        model = evaluationResult.model;
+
+        if (evaluationResult.isError) {
+          return NextResponse.json({
+            passed: false,
+            rejected: false,
+            feedback: evaluationResult.feedback,
+            correctness: 0,
+            explanation: 0,
+            strengths: evaluationResult.strengths,
+            improvements: evaluationResult.improvements,
+            skillsImproved: evaluationResult.skillsImproved,
+            stdout: combinedStdout.trim(),
+            testResults,
+            model: evaluationResult.model,
+            isRunOnly: action === "run",
+          });
+        }
+
+        finalCorrectness = activeTestCases.length > 0 ? (isCodeCorrect ? 10 : 0) : evaluationResult.correctness;
+
+        if (evaluationResult.isCheating) {
+          finalCorrectness = 0;
+          finalFeedback = "⚠️ CHEAT DETECTED: You cannot hardcode the test case outputs. Please implement the actual logic.";
+        }
+
+        passed = finalCorrectness >= 7 && explanationScore >= 7;
       }
 
-      // Passed logic: If testCases exist, rely purely on isCodeCorrect. Otherwise, fallback to AI's correctness.
-      finalCorrectness = testCases.length > 0 ? (isCodeCorrect ? 10 : 0) : evaluationResult.correctness;
-
-      // Cheat Prevention override
-      if (evaluationResult.isCheating) {
-        finalCorrectness = 0;
-        finalFeedback = "⚠️ CHEAT DETECTED: You cannot hardcode the test case outputs. Please implement the actual logic.";
-      }
-
-      passed = finalCorrectness >= 7 && explanationScore >= 7;
-      stdout = testCases.length > 0 ? combinedStdout.trim() : evaluationResult.stdout;
     }
 
     // --- RUN ACTION (No saving to DB) ---
@@ -163,6 +194,7 @@ export async function POST(req: Request) {
         improvements,
         skillsImproved,
         stdout,
+        testResults,
         model,
         isRunOnly: true,
       });
@@ -170,11 +202,11 @@ export async function POST(req: Request) {
 
     // --- SUBMIT ACTION (Gatekeeper check) ---
     if (action === "submit" || action === "submit_cached") {
-      if (!passed || explanationScore < 7) {
+      if (!passed) {
         return NextResponse.json({
           passed: false,
           rejected: true,
-          feedback: explanationScore < 7 
+          feedback: explanationScore < 7 && explanation !== "Infosys track bypass"
             ? "⚠️ SUBMISSION REJECTED: Your explanation score is too low. You need at least a 7/10 to pass. Please improve your answers!" 
             : "⚠️ SUBMISSION REJECTED: Your code failed the test cases. Please fix the bugs before submitting.",
           correctness: finalCorrectness,
@@ -183,6 +215,7 @@ export async function POST(req: Request) {
           improvements,
           skillsImproved,
           stdout,
+          testResults,
           model,
         }, { status: 400 });
       }
@@ -271,6 +304,7 @@ export async function POST(req: Request) {
       improvements,
       skillsImproved,
       stdout,
+      testResults,
       model,
     });
   } catch (error) {

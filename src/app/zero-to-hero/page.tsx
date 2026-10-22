@@ -68,6 +68,23 @@ export default function ZeroToHeroHubPage() {
               </p>
             </div>
           </Link>
+          {/* INFOSYS TRACK */}
+          <Link href="/zero-to-hero/infosys" className="group">
+            <div className="surface border border-[#333333] hover:border-indigo-500/50 rounded-lg p-6 transition-all h-full">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                  <Code size={20} />
+                </div>
+                <div>
+                  <h2 className="text-xl font-display font-medium text-white group-hover:text-indigo-400 transition-colors">Infosys Track</h2>
+                  <p className="text-[10px] font-mono text-indigo-500/80 uppercase tracking-widest">14 Challenges</p>
+                </div>
+              </div>
+              <p className="text-sm text-[#a1a1aa] leading-relaxed">
+                Master problem-solving with official Hack With Infy questions ranging from easy math problems to complex graph and tree queries.
+              </p>
+            </div>
+          </Link>
         </div>
       </main>
     </div>

@@ -34,7 +34,7 @@ export default function Header() {
     <header className="glass sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
         <Link href={session?.user ? "/dashboard" : "/"} className="flex items-center gap-2 group">
-          <div className="w-8 h-8 flex items-center justify-center bg-[#ffffff] text-[#000000] rounded-sm font-mono font-bold text-sm group-hover:bg-amber-500 transition-colors">
+          <div className="w-8 h-8 flex items-center justify-center bg-fg text-bg rounded-sm font-mono font-bold text-sm group-hover:bg-amber-500 group-hover:text-white transition-colors">
             P
           </div>
           <span className="font-display font-semibold tracking-tight text-base">
@@ -51,7 +51,7 @@ export default function Header() {
                   key={it.href}
                   href={it.href}
                   className={`px-3 py-1.5 text-sm font-medium rounded-sm transition-colors ${
-                    isActive ? "text-white bg-white/5" : "text-zinc-400 hover:text-white hover:bg-white/5"
+                    isActive ? "text-fg bg-black/5 dark:bg-white/10" : "text-fg-muted hover:text-fg hover:bg-black/5 dark:hover:bg-white/10"
                   }`}
                 >
                   {it.label}

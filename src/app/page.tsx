@@ -74,7 +74,7 @@ export default async function Landing() {
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 mb-8 border border-theme rounded-sm surface-2">
               <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse-glow" />
-              <span className="font-mono text-[11px] tracking-[0.25em] uppercase text-zinc-400">
+              <span className="font-mono text-[11px] tracking-[0.25em] uppercase text-fg-subtle">
                 Practice-first · AI era engineering
               </span>
             </div>
@@ -124,7 +124,7 @@ export default async function Landing() {
       </section>
 
       {/* ── ZERO TO HERO PRACTICE TRACKS ── */}
-      <section className="border-b border-theme-subtle bg-black/20">
+      <section className="border-b border-theme-subtle surface-2">
         <div className="max-w-7xl mx-auto px-6 py-24">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
             <div>
@@ -159,7 +159,7 @@ export default async function Landing() {
                 <div className="w-10 h-10 rounded-sm bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-mono font-bold text-lg mb-4">
                   ☕
                 </div>
-                <h3 className="font-display text-xl font-medium tracking-tight text-white mb-2 group-hover:text-amber-400 transition-colors">
+                <h3 className="font-display text-xl font-medium tracking-tight mb-2 group-hover:text-amber-400 transition-colors">
                   Java Zero to Hero
                 </h3>
                 <p className="text-xs text-fg-muted leading-relaxed mb-4">
@@ -187,7 +187,7 @@ export default async function Landing() {
             {/* Python Card - Preview */}
             <div className="surface p-6 border border-theme rounded-sm flex flex-col justify-between opacity-80 hover:opacity-100 transition-all">
               <div className="absolute top-3 right-3">
-                <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-zinc-800 border border-zinc-700 text-zinc-400 uppercase">
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono surface-2 border border-theme text-fg-subtle uppercase">
                   Coming Soon
                 </span>
               </div>
@@ -195,7 +195,7 @@ export default async function Landing() {
                 <div className="w-10 h-10 rounded-sm bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 font-mono font-bold text-lg mb-4">
                   🐍
                 </div>
-                <h3 className="font-display text-xl font-medium tracking-tight text-white mb-2">
+                <h3 className="font-display text-xl font-medium tracking-tight mb-2">
                   Python Zero to Hero
                 </h3>
                 <p className="text-xs text-fg-muted leading-relaxed mb-4">
@@ -213,7 +213,7 @@ export default async function Landing() {
             {/* C++ Card - Preview */}
             <div className="surface p-6 border border-theme rounded-sm flex flex-col justify-between opacity-80 hover:opacity-100 transition-all">
               <div className="absolute top-3 right-3">
-                <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-zinc-800 border border-zinc-700 text-zinc-400 uppercase">
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono surface-2 border border-theme text-fg-subtle uppercase">
                   Coming Soon
                 </span>
               </div>
@@ -221,7 +221,7 @@ export default async function Landing() {
                 <div className="w-10 h-10 rounded-sm bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 font-mono font-bold text-lg mb-4">
                   ⚡
                 </div>
-                <h3 className="font-display text-xl font-medium tracking-tight text-white mb-2">
+                <h3 className="font-display text-xl font-medium tracking-tight mb-2">
                   C++ Zero to Hero
                 </h3>
                 <p className="text-xs text-fg-muted leading-relaxed mb-4">
@@ -239,7 +239,7 @@ export default async function Landing() {
             {/* JS/TS Card - Preview */}
             <div className="surface p-6 border border-theme rounded-sm flex flex-col justify-between opacity-80 hover:opacity-100 transition-all">
               <div className="absolute top-3 right-3">
-                <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-zinc-800 border border-zinc-700 text-zinc-400 uppercase">
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono surface-2 border border-theme text-fg-subtle uppercase">
                   Coming Soon
                 </span>
               </div>
@@ -247,7 +247,7 @@ export default async function Landing() {
                 <div className="w-10 h-10 rounded-sm bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center text-yellow-400 font-mono font-bold text-lg mb-4">
                   JS
                 </div>
-                <h3 className="font-display text-xl font-medium tracking-tight text-white mb-2">
+                <h3 className="font-display text-xl font-medium tracking-tight mb-2">
                   JavaScript & TS
                 </h3>
                 <p className="text-xs text-fg-muted leading-relaxed mb-4">
@@ -259,6 +259,32 @@ export default async function Landing() {
                 className="w-full py-2 px-3 rounded-sm btn-ghost text-xs font-mono text-fg-subtle flex items-center justify-center gap-2"
               >
                 View Syllabus <ArrowRight size={13} />
+              </Link>
+            </div>
+
+            {/* Infosys Card */}
+            <div className="surface p-6 border border-indigo-500/30 rounded-sm flex flex-col justify-between hover:border-indigo-500/60 transition-all group relative overflow-hidden bg-gradient-to-b from-indigo-500/5 to-transparent">
+              <div className="absolute top-3 right-3">
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-indigo-500/20 border border-indigo-500/30 text-indigo-400 uppercase">
+                  14 Questions Ready
+                </span>
+              </div>
+              <div>
+                <div className="w-10 h-10 rounded-sm bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-mono font-bold text-lg mb-4">
+                  🚀
+                </div>
+                <h3 className="font-display text-xl font-medium tracking-tight mb-2 group-hover:text-indigo-400 transition-colors">
+                  Hack With Infy
+                </h3>
+                <p className="text-xs text-fg-muted leading-relaxed mb-4">
+                  14 official Infosys competitive programming questions.
+                </p>
+              </div>
+              <Link
+                href="/zero-to-hero/infosys"
+                className="w-full py-2 px-3 rounded-sm btn-primary text-xs font-mono font-medium flex items-center justify-center gap-2 group-hover:bg-indigo-600 transition-all"
+              >
+                Start Infosys Track <ArrowRight size={13} />
               </Link>
             </div>
           </div>

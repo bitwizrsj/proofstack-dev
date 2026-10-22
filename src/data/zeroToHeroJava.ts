@@ -13,6 +13,7 @@ export type Challenge = {
   explanationQuestions?: string[];
   hints: string[];
   active: boolean;
+  previewImage?: string;
 };
 
 // Generate tailored explanation questions based on the topic
@@ -42,6 +43,9 @@ function getQuestionsForTitle(title: string): string[] {
   } else if (t.includes('hash') || t.includes('duplicate') || t.includes('frequency') || t.includes('cache')) {
     q1 = "How does your solution handle potential hash collisions?";
     q2 = "What is the tradeoff between the O(1) time complexity of a HashSet/HashMap and the memory space it requires?";
+  } else if (t.includes('2d') || t.includes('matrix') || t.includes('spiral') || t.includes('diagonal') || t.includes('transpose') || t.includes('saddle')) {
+    q1 = "How did you handle the row and column indices to avoid ArrayIndexOutOfBoundsException?";
+    q2 = "What are the time and space complexities of your 2D matrix solution?";
   } else if (t.includes('recursion') || t.includes('maze') || t.includes('queen') || t.includes('sudoku') || t.includes('subset') || t.includes('permutation')) {
     q1 = "What is the base case that stops your recursive calls?";
     q2 = "How deep can your recursion stack get, and is there a risk of a StackOverflowError?";
@@ -77,6 +81,7 @@ export const ZERO_TO_HERO_CATEGORIES: ZeroToHeroCategory[] = [
   { id: 8, title: "Recursion & Backtracking", range: "126–135", description: "Subsets, permutations, N-Queens, maze traversal." },
   { id: 9, title: "Dynamic Programming", range: "136–145", description: "Memoization, tabulation, subproblem optimization." },
   { id: 10, title: "Advanced Problems", range: "146–150", description: "System design basics, LRU caches, multithreading, system architectures." },
+  { id: 11, title: "2D Arrays", range: "151–160", description: "Matrix creation, traversal, searching, rotation, transpose, spiral order, and more." },
 ];
 
 export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
@@ -888,4 +893,264 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     ],
     active: true,
   })),
+
+  // ── 11. 2D Arrays (151–160) ──
+  {
+    id: 151,
+    title: "Create and print a 2D matrix",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q151-create-print-2d-matrix",
+    difficulty: "easy",
+    description: "Read a 2D matrix of size R×C from stdin and print it row by row, with elements separated by spaces.",
+    expectedBehavior: "Read R and C, then R×C integers. Print the matrix with each row on a new line and elements separated by a single space.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++) {\n            for (int j = 0; j < c; j++) {\n                matrix[i][j] = scanner.nextInt();\n            }\n        }\n        // Print the matrix row by row\n        \n    }\n}`,
+    hints: [
+      "Use a nested for-loop: outer for rows (i), inner for columns (j).",
+      "Use System.out.print() inside the inner loop and System.out.println() at the end of each row."
+    ],
+    active: true,
+    testCases: [
+      { input: "2 3\n1 2 3\n4 5 6", expectedOutput: "1 2 3\n4 5 6" },
+      { input: "3 3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "1 2 3\n4 5 6\n7 8 9" },
+      { input: "1 4\n10 20 30 40", expectedOutput: "10 20 30 40" }
+    ],
+    explanationQuestions: [
+      "How do row-major and column-major order differ in memory layout for 2D arrays?",
+      "What is the relationship between a 2D array and an array of arrays in Java?"
+    ]
+  },
+  {
+    id: 152,
+    title: "Find the sum of each row and column in a matrix",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q152-row-column-sum-matrix",
+    difficulty: "easy",
+    description: "Given a 2D matrix, compute and print the sum of each row and the sum of each column.",
+    expectedBehavior: "Read R and C, then the matrix. Print 'Row i: <sum>' for each row, then 'Col j: <sum>' for each column.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Print row sums then column sums\n        \n    }\n}`,
+    hints: [
+      "For row sum: iterate j over each row i.",
+      "For column sum: iterate i over each column j."
+    ],
+    active: true,
+    testCases: [
+      { input: "2 3\n1 2 3\n4 5 6", expectedOutput: "Row 0: 6\nRow 1: 15\nCol 0: 5\nCol 1: 7\nCol 2: 9" },
+      { input: "3 3\n1 0 0\n0 1 0\n0 0 1", expectedOutput: "Row 0: 1\nRow 1: 1\nRow 2: 1\nCol 0: 1\nCol 1: 1\nCol 2: 1" }
+    ],
+    explanationQuestions: [
+      "How do you accumulate a row sum versus a column sum differently using nested loops?",
+      "What is the time complexity of computing all row and column sums?"
+    ]
+  },
+  {
+    id: 153,
+    title: "Transpose a matrix",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q153-transpose-matrix",
+    difficulty: "easy",
+    description: "Compute the transpose of a given N×N square matrix (swap rows with columns).",
+    expectedBehavior: "Read N, then an N×N matrix. Print the transposed matrix row by row, elements space-separated.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Transpose and print\n        \n    }\n}`,
+    hints: [
+      "Swap matrix[i][j] with matrix[j][i] for all i < j (in-place for square matrices).",
+      "Or create a new matrix T where T[j][i] = matrix[i][j]."
+    ],
+    active: true,
+    testCases: [
+      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "1 4 7\n2 5 8\n3 6 9" },
+      { input: "2\n1 2\n3 4", expectedOutput: "1 3\n2 4" },
+      { input: "1\n5", expectedOutput: "5" }
+    ],
+    explanationQuestions: [
+      "How do you transpose a non-square (R×C) matrix? What dimensions does the result have?",
+      "Can you transpose a square matrix in-place without extra memory? How?"
+    ]
+  },
+  {
+    id: 154,
+    title: "Search for an element in a matrix",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q154-search-element-matrix",
+    difficulty: "easy",
+    description: "Search for a target value in an R×C matrix and print its position, or 'Not found' if absent.",
+    expectedBehavior: "Read R, C, then R×C integers, then target. Print 'Found at (row, col)' (0-indexed) or 'Not found'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        int target = scanner.nextInt();\n        \n        // Search and print result\n        \n    }\n}`,
+    hints: [
+      "Use nested loops. When you find the target, print the indices and stop.",
+      "If the matrix is sorted row-wise and column-wise, you can use the Staircase Search (O(R+C))."
+    ],
+    active: true,
+    testCases: [
+      { input: "3 3\n1 2 3\n4 5 6\n7 8 9\n5", expectedOutput: "Found at (1, 1)" },
+      { input: "2 2\n10 20\n30 40\n99", expectedOutput: "Not found" },
+      { input: "2 3\n1 2 3\n4 5 6\n1", expectedOutput: "Found at (0, 0)" }
+    ],
+    explanationQuestions: [
+      "How do you perform an efficient O(R+C) search on a row-sorted and column-sorted matrix?",
+      "What is the worst-case time complexity of a brute-force linear search through a matrix?"
+    ]
+  },
+  {
+    id: 155,
+    title: "Find the diagonal sum of a matrix",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q155-diagonal-sum-matrix",
+    difficulty: "easy",
+    description: "Compute the sum of both the primary diagonal (top-left to bottom-right) and the secondary diagonal (top-right to bottom-left) of an N×N matrix.",
+    expectedBehavior: "Read N then an N×N matrix. Print 'Primary: <sum>' and 'Secondary: <sum>'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Compute and print primary and secondary diagonal sums\n        \n    }\n}`,
+    hints: [
+      "Primary diagonal: matrix[i][i] for i from 0 to n-1.",
+      "Secondary diagonal: matrix[i][n-1-i] for i from 0 to n-1."
+    ],
+    active: true,
+    testCases: [
+      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "Primary: 15\nSecondary: 15" },
+      { input: "2\n1 2\n3 4", expectedOutput: "Primary: 5\nSecondary: 5" },
+      { input: "3\n1 0 0\n0 2 0\n0 0 3", expectedOutput: "Primary: 6\nSecondary: 2" }
+    ],
+    explanationQuestions: [
+      "How does the index formula differ between the primary and secondary diagonal?",
+      "If n is odd, which element is shared by both diagonals? How do you avoid double-counting?"
+    ]
+  },
+  {
+    id: 156,
+    title: "Print a matrix in spiral order",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q156-spiral-order-matrix",
+    difficulty: "medium",
+    description: "Print all elements of an R×C matrix in clockwise spiral order (outer ring first, then inner).",
+    expectedBehavior: "Read R, C, then the matrix. Print all elements space-separated in clockwise spiral order.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Print in spiral order\n        int top = 0, bottom = r - 1, left = 0, right = c - 1;\n        StringBuilder sb = new StringBuilder();\n        while (top <= bottom && left <= right) {\n            // Fill in the spiral logic here\n        }\n        System.out.println(sb.toString().trim());\n    }\n}`,
+    hints: [
+      "Maintain four boundaries: top, bottom, left, right. Peel them inward layer by layer.",
+      "Order of traversal per layer: left→right (top row), top→bottom (right col), right→left (bottom row), bottom→top (left col)."
+    ],
+    active: true,
+    testCases: [
+      { input: "3 3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "1 2 3 6 9 8 7 4 5" },
+      { input: "2 4\n1 2 3 4\n5 6 7 8", expectedOutput: "1 2 3 4 8 7 6 5" },
+      { input: "1 5\n1 2 3 4 5", expectedOutput: "1 2 3 4 5" }
+    ],
+    explanationQuestions: [
+      "How do the four boundary pointers (top, bottom, left, right) help in simulating spiral traversal?",
+      "What edge cases must you handle when the matrix has only one row or one column remaining?"
+    ]
+  },
+  {
+    id: 157,
+    title: "Rotate a matrix 90 degrees clockwise",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q157-rotate-matrix-90",
+    difficulty: "medium",
+    description: "Rotate an N×N square matrix 90 degrees clockwise in-place.",
+    expectedBehavior: "Read N then an N×N matrix. Print the rotated matrix.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Step 1: Transpose the matrix\n        // Step 2: Reverse each row\n        \n        // Print result\n        for (int i = 0; i < n; i++) {\n            StringBuilder sb = new StringBuilder();\n            for (int j = 0; j < n; j++) {\n                if (j > 0) sb.append(\" \");\n                sb.append(matrix[i][j]);\n            }\n            System.out.println(sb.toString());\n        }\n    }\n}`,
+    hints: [
+      "Classic two-step: (1) Transpose the matrix in-place, (2) Reverse each row.",
+      "For counter-clockwise: (1) Transpose, (2) Reverse each column."
+    ],
+    active: true,
+    testCases: [
+      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "7 4 1\n8 5 2\n9 6 3" },
+      { input: "2\n1 2\n3 4", expectedOutput: "3 1\n4 2" },
+      { input: "1\n7", expectedOutput: "7" }
+    ],
+    explanationQuestions: [
+      "Why does transpose + row-reverse produce a 90-degree clockwise rotation?",
+      "How would you rotate the matrix 180 degrees or 270 degrees using the same technique?"
+    ]
+  },
+  {
+    id: 158,
+    title: "Find the maximum element in each row",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q158-max-element-each-row",
+    difficulty: "easy",
+    description: "For each row in an R×C matrix, find and print the maximum element.",
+    expectedBehavior: "Read R and C, then R×C integers. Print the maximum element of each row, one per line.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Find max in each row and print it\n        \n    }\n}`,
+    hints: [
+      "For each row i, initialize rowMax = matrix[i][0], then compare with remaining columns."
+    ],
+    active: true,
+    testCases: [
+      { input: "3 4\n1 8 3 2\n5 2 9 1\n4 6 0 7", expectedOutput: "8\n9\n7" },
+      { input: "2 2\n-1 -5\n-3 -2", expectedOutput: "-1\n-2" },
+      { input: "1 3\n10 20 15", expectedOutput: "20" }
+    ],
+    explanationQuestions: [
+      "How would you find the minimum element of each column instead of each row?",
+      "Can you do this using Java Streams? What would that look like?"
+    ]
+  },
+  {
+    id: 159,
+    title: "Check if a matrix is symmetric",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q159-check-symmetric-matrix",
+    difficulty: "easy",
+    description: "A square matrix is symmetric if it equals its own transpose (matrix[i][j] == matrix[j][i] for all i, j). Check if the given N×N matrix is symmetric.",
+    expectedBehavior: "Read N then an N×N matrix. Print 'Symmetric' if it equals its transpose, otherwise 'Not Symmetric'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Check symmetry and print result\n        \n    }\n}`,
+    hints: [
+      "Check if matrix[i][j] == matrix[j][i] for all i and j where i != j.",
+      "You only need to check the upper triangle (j > i) against the lower triangle."
+    ],
+    active: true,
+    testCases: [
+      { input: "3\n1 2 3\n2 4 5\n3 5 6", expectedOutput: "Symmetric" },
+      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "Not Symmetric" },
+      { input: "2\n1 0\n0 1", expectedOutput: "Symmetric" }
+    ],
+    explanationQuestions: [
+      "What is the mathematical definition of a symmetric matrix and where is it used (e.g., in graph adjacency matrices)?",
+      "Why do you only need to check the upper-triangular portion of the matrix for symmetry?"
+    ]
+  },
+  {
+    id: 160,
+    title: "Multiply two matrices",
+    category: "2d_arrays",
+    categoryIndex: 11,
+    categoryName: "11. 2D Arrays (151–160)",
+    slug: "java-q160-multiply-two-matrices",
+    difficulty: "medium",
+    description: "Multiply two matrices A (R×K) and B (K×C) and print the resulting R×C matrix.",
+    expectedBehavior: "Read R, K, C. Then read matrix A (R×K) and matrix B (K×C). Print the product matrix, elements space-separated per row.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int k = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] a = new int[r][k];\n        int[][] b = new int[k][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < k; j++)\n                a[i][j] = scanner.nextInt();\n        for (int i = 0; i < k; i++)\n            for (int j = 0; j < c; j++)\n                b[i][j] = scanner.nextInt();\n        \n        int[][] result = new int[r][c];\n        // Compute result[i][j] = sum of a[i][p] * b[p][j] for p in 0..k-1\n        \n        // Print result\n        for (int i = 0; i < r; i++) {\n            StringBuilder sb = new StringBuilder();\n            for (int j = 0; j < c; j++) {\n                if (j > 0) sb.append(\" \");\n                sb.append(result[i][j]);\n            }\n            System.out.println(sb.toString());\n        }\n    }\n}`,
+    hints: [
+      "Use three nested loops: i (rows of A), j (cols of B), p (shared dimension K). result[i][j] += a[i][p] * b[p][j].",
+      "The resulting matrix has dimensions R×C."
+    ],
+    active: true,
+    testCases: [
+      { input: "2 3 2\n1 2 3\n4 5 6\n7 8\n9 10\n11 12", expectedOutput: "58 64\n139 154" },
+      { input: "2 2 2\n1 0\n0 1\n5 6\n7 8", expectedOutput: "5 6\n7 8" },
+      { input: "1 2 1\n3 4\n2\n1", expectedOutput: "10" }
+    ],
+    explanationQuestions: [
+      "What is the time complexity of the standard O(R×K×C) matrix multiplication? Are there faster algorithms?",
+      "What condition must be satisfied for two matrices to be multipliable (dimensions compatibility)?"
+    ]
+  },
 ];

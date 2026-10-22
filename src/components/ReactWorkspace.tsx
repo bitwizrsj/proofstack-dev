@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Play, Sparkles, ChevronRight, CheckCircle2, XCircle, FileCode2, Mic, MicOff, Layout, Terminal, Download } from "lucide-react";
+import IDESkeleton from "@/components/IDESkeleton";
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
 import {
   SandpackProvider,
@@ -51,10 +52,24 @@ const DIFF_CLASSES: Record<string, string> = {
 export default function ReactWorkspace({ challenge }: { challenge: any }) {
   const router = useRouter();
 
+  const [mounted, setMounted] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setIsNavigating(false);
+  }, [challenge.slug]);
+
+  const handleNavigate = (path: string) => {
+    setIsNavigating(true);
+    router.push(path);
+  };
+
   const currentIndex = useMemo(() => ALL_REACT_QUESTIONS.findIndex(q => q.slug === challenge.slug), [challenge.slug]);
   const prevSlug = currentIndex > 0 ? ALL_REACT_QUESTIONS[currentIndex - 1].slug : null;
   const nextSlug = currentIndex !== -1 && currentIndex < ALL_REACT_QUESTIONS.length - 1 ? ALL_REACT_QUESTIONS[currentIndex + 1].slug : null;
   const explanationQuestions = currentIndex !== -1 ? ALL_REACT_QUESTIONS[currentIndex].explanationQuestions || [] : [];
+  const previewImage = currentIndex !== -1 ? ALL_REACT_QUESTIONS[currentIndex].previewImage : undefined;
 
   const initialFiles = useMemo(() => {
     if (typeof window !== "undefined") {
@@ -306,6 +321,10 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
     }
   };
 
+  if (!mounted || isNavigating) {
+    return <IDESkeleton />;
+  }
+
   return (
     <div className="h-screen w-full bg-[#1e1e1e] flex flex-col font-sans text-[#cccccc] overflow-hidden">
       {/* ══ TOP BAR ══ */}
@@ -317,7 +336,7 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
           </div>
           <div className="w-px h-4 bg-[#424242]" />
           <button
-            onClick={() => router.push("/zero-to-hero/react")}
+            onClick={() => handleNavigate("/zero-to-hero/react")}
             className="flex items-center gap-1.5 text-xs font-mono text-[#a1a1aa] hover:text-white transition-colors"
           >
             <ChevronRight size={14} className="rotate-180" />
@@ -350,28 +369,67 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
       <div className="flex flex-1 overflow-hidden">
         <PanelGroup orientation="horizontal" className="w-full h-full">
 
-          {/* ═══ LEFT PANEL (Instructions) ═══ */}
-          <Panel defaultSize={20} minSize={15} className="flex flex-col bg-[#252526] overflow-y-auto">
-            <div className="p-5 space-y-6 flex-1">
-              <h1 className="font-display text-sm font-semibold text-white leading-snug tracking-tight">
-                {challenge.title}
-              </h1>
-
-              <p className="text-xs text-[#a1a1aa] leading-relaxed">
-                {challenge.description}
-              </p>
-
-              <div className="space-y-2">
-                <p className="text-[11px] font-mono font-bold text-white uppercase tracking-wider">Your Objective</p>
-                <p className="text-xs text-[#a1a1aa] leading-relaxed">{challenge.expectedBehavior}</p>
+          {/* ═══ LEFT PANEL (Problem Description) ═══ */}
+          <Panel defaultSize={30} minSize={20} className="flex flex-col bg-[#1e1e1e] overflow-y-auto border-r border-[#333333]">
+            {/* Tab Header */}
+            <div className="h-10 border-b border-[#333333] flex items-center px-2 bg-[#252526] sticky top-0 z-10 flex-shrink-0">
+              <span className="text-xs font-semibold text-white border-b-2 border-sky-500 h-full flex items-center px-4">Problem Description</span>
+            </div>
+            
+            <div className="p-6 space-y-8 flex-1 text-[13px] leading-relaxed text-[#c6c6c6]">
+              {/* Title Section */}
+              <div className="space-y-3">
+                <h1 className="text-2xl font-semibold text-white tracking-tight">
+                  {challenge.title}
+                </h1>
+                <div className="flex flex-wrap gap-2">
+                  <span className={`px-2 py-0.5 rounded text-[11px] uppercase font-mono font-bold border ${DIFF_CLASSES[challenge.difficulty]}`}>
+                    {challenge.difficulty}
+                  </span>
+                  {tagsList.map((tag) => (
+                    <span key={tag} className="text-[11px] font-mono px-2 py-0.5 border rounded text-[#a1a1aa] border-[#424242] bg-[#2d2d2d]">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-1">
-                {tagsList.map((tag) => (
-                  <span key={tag} className="text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded text-sky-400 border-sky-500/30 bg-sky-500/5">
-                    {tag}
-                  </span>
-                ))}
+              {/* Description Body */}
+              <div className="space-y-4">
+                <p className="text-sm text-[#e3e3e3] leading-7">
+                  {challenge.description}
+                </p>
+              </div>
+
+              {/* Objective / Task */}
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold text-white pb-2 border-b border-[#333333]">Task Objective</h2>
+                <div className="bg-[#252526] p-4 rounded-md border border-[#333333] border-l-4 border-l-sky-500">
+                  <p className="text-sm text-[#d4d4d8] leading-6">{challenge.expectedBehavior}</p>
+                </div>
+              </div>
+
+              {/* Design Mockup */}
+              {previewImage && (
+                <div className="space-y-3">
+                  <h2 className="text-lg font-semibold text-white pb-2 border-b border-[#333333]">Design Mockup</h2>
+                  <p className="text-[13px] text-[#a1a1aa]">Your component should visually match the following layout and behavior:</p>
+                  <div className="rounded-lg border border-[#424242] overflow-hidden bg-black shadow-lg">
+                    <img src={previewImage} alt="Expected Result Mockup" className="w-full h-auto object-contain" />
+                  </div>
+                </div>
+              )}
+
+              {/* Constraints & Notes */}
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold text-white pb-2 border-b border-[#333333]">Constraints & Notes</h2>
+                <ul className="list-disc pl-5 space-y-2 text-[13px] text-[#a1a1aa]">
+                  <li>Ensure all React components are functional and use Hooks where necessary.</li>
+                  <li>Do not manipulate the DOM directly using <code className="bg-[#2d2d2d] px-1 py-0.5 rounded text-rose-300">document.getElementById</code>.</li>
+                  {hintsList.map((hint, idx) => (
+                    <li key={idx}>{hint}</li>
+                  ))}
+                </ul>
               </div>
 
               {evalResult && (
@@ -387,12 +445,12 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
                   </div>
                   <div className="flex items-center justify-between pt-3 border-t border-[#424242]/30 mt-2">
                     {prevSlug ? (
-                      <button onClick={() => router.push(`/challenges/${prevSlug}`)} className="text-[10px] text-[#a1a1aa] hover:text-white flex items-center gap-1 transition-colors">
+                      <button onClick={() => handleNavigate(`/challenges/${prevSlug}`)} className="text-[10px] text-[#a1a1aa] hover:text-white flex items-center gap-1 transition-colors">
                         <ChevronRight size={12} className="rotate-180" /> Prev Challenge
                       </button>
                     ) : <span />}
                     {nextSlug && evalResult.passed ? (
-                      <button onClick={() => router.push(`/challenges/${nextSlug}`)} className="text-[10px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 px-2 py-1.5 rounded flex items-center gap-1 transition-colors">
+                      <button onClick={() => handleNavigate(`/challenges/${nextSlug}`)} className="text-[10px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 px-2 py-1.5 rounded flex items-center gap-1 transition-colors">
                         Next Challenge <ChevronRight size={12} />
                       </button>
                     ) : <span />}
