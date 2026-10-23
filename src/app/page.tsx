@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Bug, Search, FileCode, MessageSquare, Zap, TrendingUp } from "lucide-react";
 import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 const challengeTypes = [
   {
@@ -61,7 +62,7 @@ const skills = [
 ];
 
 export default async function Landing() {
-  const session = await getServerSession();
+  const session = await getServerSession(authOptions);
 
   return (
     <div className="min-h-screen">
