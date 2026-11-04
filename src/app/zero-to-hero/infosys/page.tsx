@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { ALL_INFOSYS_QUESTIONS, INFOSYS_CATEGORIES } from "@/data/zeroToHeroInfosys";
 
 export const metadata = {
-  title: "Hack With Infy Practice Track | Proofstack",
+  title: "Hack With Infy Practice Track | code.gessions",
   description: "Master Infosys Hack With Infy challenges step-by-step.",
 };
 

@@ -610,8 +610,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           }`}>
             <div className={`w-6 h-6 flex items-center justify-center rounded-sm font-black text-xs ${
               isLight ? "bg-black text-white" : "bg-white text-black"
-            }`}>P</div>
-            proofstack.dev
+            }`}>C</div>
+            code.gessions
           </div>
           <div className={`w-px h-4 ${isLight ? "bg-[#E2E8F0]" : "bg-[#424242]"}`} />
           <button

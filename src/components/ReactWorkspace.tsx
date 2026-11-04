@@ -602,7 +602,7 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
             <div className="w-6 h-6 bg-sky-500 text-black flex items-center justify-center rounded-sm font-black text-xs">
               <Layout size={14} />
             </div>
-            proofstack.dev
+            code.gessions
           </div>
           <div className={`w-px h-4 ${isLight ? "bg-[#E2E8F0]" : "bg-[#424242]"}`} />
           <button

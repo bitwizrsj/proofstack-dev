@@ -30,8 +30,8 @@ export default async function UserProfile({
   const total  = user.submissions.length;
   const passRate = total > 0 ? Math.round((solved / total) * 100) : 0;
 
-  const profileUrl = `${process.env.NEXT_PUBLIC_BASE_URL || "https://proofstack.dev"}/u/${user.username}`;
-  const badgeMarkdown = `[![Proofstack](https://img.shields.io/badge/Proofstack-${encodeURIComponent(user.name)}_${user.rankTotalPoints}_pts-F59E0B?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTEyIDJMMiAxOWgyMEwxMiAyeiIvPjwvc3ZnPg==)](${profileUrl})`;
+  const profileUrl = `${process.env.NEXT_PUBLIC_BASE_URL || "https://code.gessions.com"}/u/${user.username}`;
+  const badgeMarkdown = `[![Code.Gessions](https://img.shields.io/badge/Code.Gessions-${encodeURIComponent(user.name)}_${user.rankTotalPoints}_pts-F59E0B?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTEyIDJMMiAxOWgyMEwxMiAyeiIvPjwvc3ZnPg==)](${profileUrl})`;
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-16">

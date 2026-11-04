@@ -28,7 +28,7 @@ export default function Register() {
         throw new Error(error.message || "Registration failed");
       }
 
-      toast.success("Welcome to proofstack.");
+      toast.success("Welcome to code.gessions.");
       
       const signInRes = await signIn("credentials", {
         redirect: false,

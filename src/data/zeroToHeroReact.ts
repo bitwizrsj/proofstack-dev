@@ -1879,8 +1879,8 @@ function Dashboard() {
       ) : (
         <div>
           <h3>Guest Portal</h3>
-          <button onClick={() => login("developer@proofstack.dev")} style={{ padding: "8px 16px", background: "#38bdf8", color: "#fff", border: "none", borderRadius: 4, cursor: "pointer" }}>
-            Log in as developer@proofstack.dev
+          <button onClick={() => login("developer@code.gessions.com")} style={{ padding: "8px 16px", background: "#38bdf8", color: "#fff", border: "none", borderRadius: 4, cursor: "pointer" }}>
+            Log in as developer@code.gessions.com
           </button>
         </div>
       )}

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { ALL_REACT_QUESTIONS, REACT_CATEGORIES } from "@/data/zeroToHeroReact";
 
 export const metadata = {
-  title: "React Zero to Hero Practice Track | Proofstack",
+  title: "React Zero to Hero Practice Track | code.gessions",
   description: "Master React step-by-step from zero to hero.",
 };
 

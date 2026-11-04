@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { ALL_JAVA_EXAM_PREP_QUESTIONS, JAVA_EXAM_PREP_CATEGORIES } from "@/data/javaExamPrep";
 
 export const metadata = {
-  title: "Java Exam Prep Practice Track | Proofstack",
+  title: "Java Exam Prep Practice Track | code.gessions",
   description: "Master multi-file Java exam questions with enterprise object-oriented architecture and automated test cases.",
 };
 

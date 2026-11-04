@@ -35,10 +35,10 @@ export default function Header() {
       <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
         <Link href={session?.user ? "/dashboard" : "/"} className="flex items-center gap-2 group">
           <div className="w-8 h-8 flex items-center justify-center bg-fg text-bg rounded-sm font-mono font-bold text-sm group-hover:bg-amber-500 group-hover:text-white transition-colors">
-            P
+            C
           </div>
           <span className="font-display font-semibold tracking-tight text-base">
-            proofstack<span className="text-amber-500">.dev</span>
+            code<span className="text-amber-500">.gessions</span>
           </span>
         </Link>
 

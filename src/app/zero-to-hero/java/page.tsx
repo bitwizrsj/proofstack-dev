@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { ALL_JAVA_QUESTIONS, ZERO_TO_HERO_CATEGORIES } from "@/data/zeroToHeroJava";
 
 export const metadata = {
-  title: "Zero to Hero Practice Tracks | Proofstack",
+  title: "Zero to Hero Practice Tracks | code.gessions",
   description: "Master Java and core programming step-by-step from zero to hero.",
 };
 

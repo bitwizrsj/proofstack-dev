@@ -6,7 +6,7 @@ import Header from "@/components/Header";
 import Script from "next/script";
 
 export const metadata: Metadata = {
-  title: "Proof-of-Skill Platform",
+  title: "code.gessions | Proof-of-Skill Platform",
   description: "Prove you still know how the code works.",
 };
 

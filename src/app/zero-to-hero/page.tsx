@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, Code, Layout } from "lucide-react";
 
 export const metadata = {
-  title: "Zero to Hero Tracks | Proofstack",
+  title: "Zero to Hero Tracks | code.gessions",
   description: "Master programming domains step-by-step from zero to hero.",
 };
 

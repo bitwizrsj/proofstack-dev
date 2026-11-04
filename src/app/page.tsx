@@ -427,7 +427,7 @@ export default async function Landing() {
         <div className="max-w-4xl mx-auto px-6 py-32 text-center">
           <h2 className="font-display text-4xl lg:text-5xl font-medium tracking-tighter leading-[1.1]">
             Am I becoming a better engineer?<br />
-            <span className="text-amber-500">Proofstack answers that.</span>
+            <span className="text-amber-500">Code.Gessions answers that.</span>
           </h2>
           <p className="mt-6 text-fg-muted max-w-xl mx-auto">
             Deliberate practice. Real engineering scenarios. AI coaching.
@@ -445,7 +445,7 @@ export default async function Landing() {
 
       <footer className="border-t border-theme-subtle py-8">
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between text-xs font-mono text-fg-subtle">
-          <span>© 2026 proofstack.dev</span>
+          <span>© 2026 code.gessions</span>
           <span>Practice the engineering skills AI can&apos;t replace.</span>
         </div>
       </footer>
