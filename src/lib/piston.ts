@@ -22,6 +22,42 @@ const TIMEOUT_MS = 10_000;
 
 // ─── Judge0 (production) ─────────────────────────────────────────────────────
 
+async function publicPistonMultiExecute(
+  language: string,
+  version: string,
+  files: { name: string; content: string }[],
+  stdin: string
+): Promise<PistonResult> {
+  const res = await fetch("https://emkc.org/api/v2/piston/execute", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      language,
+      version,
+      files,
+      stdin: stdin || "",
+    }),
+  });
+
+  if (!res.ok) throw new Error(`Piston API error: ${res.status} ${res.statusText}`);
+
+  const data = await res.json();
+  const stdout = data.run?.stdout ?? "";
+  const stderr = data.run?.stderr ?? data.compile?.stderr ?? "";
+  const codeExit = data.run?.code ?? (stderr ? 1 : 0);
+  return { stdout, stderr, code: codeExit };
+}
+
+async function publicPistonExecute(
+  language: string,
+  version: string,
+  filename: string,
+  code: string,
+  stdin: string
+): Promise<PistonResult> {
+  return publicPistonMultiExecute(language, version, [{ name: filename, content: code }], stdin);
+}
+
 async function judge0Execute(
   sourceCode: string,
   languageId: number,
@@ -53,7 +89,8 @@ async function judge0Execute(
 
 function runProcess(cmd: string, args: string[], cwd: string, stdin: string): Promise<PistonResult> {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd, shell: false, windowsHide: true });
+    const isWin = process.platform === "win32";
+    const child = spawn(cmd, args, { cwd, shell: isWin, windowsHide: true });
     let stdout = "", stderr = "", timedOut = false;
 
     const timer = setTimeout(() => {
@@ -64,8 +101,12 @@ function runProcess(cmd: string, args: string[], cwd: string, stdin: string): Pr
     child.stdout.on("data", (d: Buffer) => { stdout += d.toString(); });
     child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
 
-    if (stdin) child.stdin.write(stdin, "utf8", () => child.stdin.end());
-    else child.stdin.end();
+    const inputData = stdin ? (stdin.endsWith("\n") ? stdin : stdin + "\n") : "";
+    if (inputData) {
+      child.stdin.write(inputData, "utf8", () => child.stdin.end());
+    } else {
+      child.stdin.end();
+    }
 
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -84,16 +125,52 @@ function runProcess(cmd: string, args: string[], cwd: string, stdin: string): Pr
   });
 }
 
+function parseJavaFiles(code: string): { files: { name: string; content: string }[]; mainClass: string } {
+  const files: { name: string; content: string }[] = [];
+  let mainClass = "Main";
+
+  try {
+    const parsed = JSON.parse(code);
+    if (typeof parsed === "object" && parsed !== null) {
+      for (const [key, val] of Object.entries(parsed)) {
+        if (key.endsWith(".java")) {
+          const cleanName = key.replace(/^\/+/, "");
+          const content = typeof val === "string" ? val : (val as any)?.code || "";
+          files.push({ name: cleanName, content });
+          if (content.includes("public static void main")) {
+            const match = content.match(/public\s+class\s+(\w+)/);
+            if (match) mainClass = match[1];
+          }
+        }
+      }
+    }
+  } catch {}
+
+  if (files.length === 0) {
+    const classMatch = code.match(/public\s+class\s+(\w+)/);
+    mainClass = classMatch ? classMatch[1] : "Main";
+    files.push({ name: `${mainClass}.java`, content: code });
+  }
+
+  return { files, mainClass };
+}
+
 async function localJava(code: string, stdin: string): Promise<PistonResult> {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "ps-java-"));
   try {
-    const classMatch = code.match(/public\s+class\s+(\w+)/);
-    const className = classMatch ? classMatch[1] : "Main";
-    const srcFile = path.join(tmpDir, `${className}.java`);
-    await fs.writeFile(srcFile, code, "utf8");
-    const compile = await runProcess("javac", [srcFile], tmpDir, "");
+    const { files, mainClass } = parseJavaFiles(code);
+    const fileArgs: string[] = [];
+
+    for (const f of files) {
+      const srcFile = path.join(tmpDir, f.name);
+      await fs.mkdir(path.dirname(srcFile), { recursive: true });
+      await fs.writeFile(srcFile, f.content, "utf8");
+      fileArgs.push(f.name);
+    }
+
+    const compile = await runProcess("javac", fileArgs, tmpDir, "");
     if (compile.code !== 0) return { stdout: "", stderr: compile.stderr, code: 1 };
-    return runProcess("java", ["-cp", tmpDir, className], tmpDir, stdin);
+    return runProcess("java", ["-cp", tmpDir, mainClass], tmpDir, stdin);
   } finally {
     fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -129,8 +206,15 @@ async function localC(code: string, stdin: string): Promise<PistonResult> {
 
 export async function executeJavaCode(code: string, stdin: string = ""): Promise<PistonResult> {
   try {
-    if (JUDGE0_API_KEY) return await judge0Execute(code, 62, stdin);
-    return await localJava(code, stdin);
+    const localRes = await localJava(code, stdin);
+    if (localRes.code !== -1) {
+      return localRes;
+    }
+    const { files, mainClass } = parseJavaFiles(code);
+    if (JUDGE0_API_KEY && files.length === 1) {
+      return await judge0Execute(files[0].content, 62, stdin);
+    }
+    return await publicPistonMultiExecute("java", "*", files, stdin);
   } catch (error: any) {
     return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
   }
@@ -138,8 +222,10 @@ export async function executeJavaCode(code: string, stdin: string = ""): Promise
 
 export async function executePythonCode(code: string, stdin: string = ""): Promise<PistonResult> {
   try {
+    const localRes = await localPython(code, stdin);
+    if (localRes.code !== -1) return localRes;
     if (JUDGE0_API_KEY) return await judge0Execute(code, 71, stdin);
-    return await localPython(code, stdin);
+    return await publicPistonExecute("python", "*", "main.py", code, stdin);
   } catch (error: any) {
     return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
   }
@@ -147,9 +233,12 @@ export async function executePythonCode(code: string, stdin: string = ""): Promi
 
 export async function executeCCode(code: string, stdin: string = ""): Promise<PistonResult> {
   try {
+    const localRes = await localC(code, stdin);
+    if (localRes.code !== -1) return localRes;
     if (JUDGE0_API_KEY) return await judge0Execute(code, 50, stdin);
-    return await localC(code, stdin);
+    return await publicPistonExecute("c", "*", "main.c", code, stdin);
   } catch (error: any) {
     return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
   }
 }
+

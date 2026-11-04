@@ -20,14 +20,26 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   }
 
   let parsedExplanation = submission.explanation;
+  let evidenceData: any = null;
   try {
     const json = JSON.parse(submission.explanation);
-    if (typeof json === 'object') {
-       parsedExplanation = Object.entries(json)
-         .map(([k, v]) => `Q: ${k}\nA: ${v}`)
-         .join("\n\n");
+    if (json && typeof json === "object") {
+      evidenceData = json;
+      if (json.type === "evidence_based_submission") {
+        if (Array.isArray(json.conceptAnswers)) {
+          parsedExplanation = json.conceptAnswers
+            .map((ca: any) => `Q: ${ca.question}\nA: ${ca.answer || "No answer provided"}`)
+            .join("\n\n");
+        } else if (json.rawText) {
+          parsedExplanation = json.rawText;
+        }
+      } else {
+        parsedExplanation = Object.entries(json)
+          .map(([k, v]) => `Q: ${k}\nA: ${v}`)
+          .join("\n\n");
+      }
     }
   } catch(e) {}
 
-  return <ReportClient submission={submission} parsedExplanation={parsedExplanation} />;
+  return <ReportClient submission={submission} parsedExplanation={parsedExplanation} evidenceData={evidenceData} />;
 }

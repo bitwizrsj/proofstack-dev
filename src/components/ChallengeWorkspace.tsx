@@ -3,7 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Terminal, Play, HelpCircle, Sparkles, Clock, FileCode2, BarChart2, Activity, ChevronRight, ChevronLeft, CheckCircle2, XCircle, LayoutGrid, Columns, Rows, Mic, MicOff, Download, Search, Sun, Moon } from "lucide-react";
+import { Terminal, Play, HelpCircle, Sparkles, Clock, FileCode2, BarChart2, Activity, ChevronRight, ChevronLeft, CheckCircle2, XCircle, LayoutGrid, Columns, Rows, Mic, MicOff, Download, Search, Sun, Moon, RotateCcw } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import IDESkeleton from "@/components/IDESkeleton";
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
@@ -14,18 +14,47 @@ import {
   SandpackFileExplorer,
   FileTabs,
   useActiveCode,
+  useSandpack,
 } from "@codesandbox/sandpack-react";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
+import { ALL_JAVA_EXAM_PREP_QUESTIONS } from "@/data/javaExamPrep";
+import { MarkdownView } from "@/components/MarkdownView";
 
-function CodeUpdater({ onChange, slug }: { onChange: (newCode: string) => void, slug?: string }) {
+function CodeUpdater({
+  onChange,
+  onFilesChange,
+  slug,
+  isMultiFile,
+}: {
+  onChange: (newCode: string) => void;
+  onFilesChange?: (files: Record<string, string>) => void;
+  slug?: string;
+  isMultiFile?: boolean;
+}) {
   const { code } = useActiveCode();
+  const { sandpack } = useSandpack();
+
   useEffect(() => {
-    onChange(code);
-    if (slug && code) {
-      localStorage.setItem(`proofstack-code-${slug}`, code);
+    if (isMultiFile && onFilesChange) {
+      const files: Record<string, string> = {};
+      for (const path in sandpack.files) {
+        if (!sandpack.files[path].hidden && (path.endsWith(".java") || path.endsWith(".py"))) {
+          files[path.replace(/^\/+/, "")] = sandpack.files[path].code;
+        }
+      }
+      onFilesChange(files);
+      if (slug && Object.keys(files).length > 0) {
+        localStorage.setItem(`proofstack-files-${slug}`, JSON.stringify(files));
+      }
+    } else {
+      onChange(code);
+      if (slug && code) {
+        localStorage.setItem(`proofstack-code-${slug}`, code);
+      }
     }
-  }, [code, onChange, slug]);
+  }, [code, sandpack.files, onChange, onFilesChange, slug, isMultiFile]);
+
   return null;
 }
 
@@ -120,21 +149,36 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     router.push(path);
   };
 
-  const allQuestions = useMemo(() => [...ALL_JAVA_QUESTIONS, ...ALL_INFOSYS_QUESTIONS], []);
+  const allQuestions = useMemo(() => [...ALL_JAVA_QUESTIONS, ...ALL_INFOSYS_QUESTIONS, ...ALL_JAVA_EXAM_PREP_QUESTIONS], []);
   const isJavaTrack = useMemo(() => ALL_JAVA_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
   const isInfosysTrack = useMemo(() => ALL_INFOSYS_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
+  const isJavaExamPrepTrack = useMemo(() => ALL_JAVA_EXAM_PREP_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
 
   const trackQuestions = useMemo(() => {
+    if (isJavaExamPrepTrack) return ALL_JAVA_EXAM_PREP_QUESTIONS;
     if (isJavaTrack) return ALL_JAVA_QUESTIONS;
     if (isInfosysTrack) return ALL_INFOSYS_QUESTIONS;
     return allQuestions;
-  }, [isJavaTrack, isInfosysTrack, allQuestions]);
+  }, [isJavaExamPrepTrack, isJavaTrack, isInfosysTrack, allQuestions]);
 
   const currentTrackIndex = useMemo(() => trackQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, trackQuestions]);
   const currentIndex = useMemo(() => allQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, allQuestions]);
   const prevSlug = currentTrackIndex > 0 ? trackQuestions[currentTrackIndex - 1].slug : null;
   const nextSlug = currentTrackIndex !== -1 && currentTrackIndex < trackQuestions.length - 1 ? trackQuestions[currentTrackIndex + 1].slug : null;
   const explanationQuestions: string[] = currentIndex !== -1 ? (allQuestions[currentIndex] as any).explanationQuestions || [] : [];
+
+  const isMultiFile = useMemo(() => {
+    try {
+      const parsed = JSON.parse(challenge.starterCode);
+      if (typeof parsed === "object" && parsed !== null) {
+        const keys = Object.keys(parsed);
+        return keys.length > 1 || keys.some(k => k.includes(".java"));
+      }
+    } catch {}
+    return false;
+  }, [challenge.starterCode]);
+
+  const filesRef = useRef<Record<string, string>>({});
 
   const initialCode = useMemo(() => {
     if (typeof window !== "undefined") {
@@ -143,7 +187,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     }
     try {
       const parsed = JSON.parse(challenge.starterCode);
-      return parsed["Main.java"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
+      return parsed["Main.java"] || parsed["/Main.java"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
     } catch {
       return challenge.starterCode;
     }
@@ -157,13 +201,61 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
 
   const mainFileName = challenge.language === "python" ? "/Main.py" : "/Main.java";
 
-  const files = useMemo(() => ({
-    [mainFileName]: { code: initialCode, active: true },
-    "/index.html": { code: "<!-- hidden -->", hidden: true },
-    "/index.js": { code: "// hidden", hidden: true },
-    "/package.json": { code: "{}", hidden: true },
-    "/styles.css": { code: "/* hidden */", hidden: true },
-  }), [initialCode, mainFileName]);
+  const files = useMemo(() => {
+    if (!isMultiFile) {
+      return {
+        [mainFileName]: { code: initialCode, active: true },
+        "/index.html": { code: "<!-- hidden -->", hidden: true },
+        "/index.js": { code: "// hidden", hidden: true },
+        "/package.json": { code: "{}", hidden: true },
+        "/styles.css": { code: "/* hidden */", hidden: true },
+      };
+    }
+
+    let parsedStarter: Record<string, string> = {};
+    try {
+      parsedStarter = JSON.parse(challenge.starterCode);
+    } catch {}
+
+    let savedFiles: Record<string, string> = {};
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(`proofstack-files-${challenge.slug}`);
+      if (saved) {
+        try { savedFiles = JSON.parse(saved); } catch {}
+      }
+    }
+
+    const res: Record<string, any> = {};
+    const keys = Object.keys(parsedStarter);
+    const normKeys = keys.map(k => k.startsWith("/") ? k : `/${k}`);
+    const activeKey = normKeys.includes("/Employee.java")
+      ? "/Employee.java"
+      : normKeys.includes("/Main.java")
+      ? "/Main.java"
+      : (normKeys[0] || "/Employee.java");
+
+    keys.forEach((k) => {
+      const normKey = k.startsWith("/") ? k : `/${k}`;
+      const bareKey = k.replace(/^\/+/, "");
+      const content = savedFiles[bareKey] ?? savedFiles[normKey] ?? parsedStarter[k];
+      res[normKey] = {
+        code: typeof content === "string" ? content : (content as any)?.code || "",
+        active: normKey === activeKey,
+      };
+    });
+
+    res["/index.html"] = { code: "<!-- hidden -->", hidden: true };
+    res["/index.js"] = { code: "// hidden", hidden: true };
+    res["/package.json"] = { code: "{}", hidden: true };
+    res["/styles.css"] = { code: "/* hidden */", hidden: true };
+
+    return res;
+  }, [challenge.slug, challenge.starterCode, initialCode, isMultiFile, mainFileName]);
+
+  const visibleFileNames = useMemo(() => {
+    if (!isMultiFile) return [mainFileName];
+    return Object.keys(files).filter(f => !files[f].hidden);
+  }, [files, isMultiFile, mainFileName]);
 
   const [explanationAnswers, setExplanationAnswers] = useState<Record<number, string>>({});
 
@@ -186,39 +278,58 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
 
   // Load from cloud if local storage is missing
   useEffect(() => {
-    const localCode = localStorage.getItem(`proofstack-code-${challenge.slug}`);
+    const localCode = localStorage.getItem(isMultiFile ? `proofstack-files-${challenge.slug}` : `proofstack-code-${challenge.slug}`);
     if (!localCode) {
       fetch(`/api/drafts?challengeId=${challenge.id}`)
         .then(r => r.json())
         .then(data => {
           if (data.draft) {
-            if (data.draft.code) localStorage.setItem(`proofstack-code-${challenge.slug}`, data.draft.code);
+            if (data.draft.code) {
+              if (isMultiFile) {
+                localStorage.setItem(`proofstack-files-${challenge.slug}`, data.draft.code);
+              } else {
+                localStorage.setItem(`proofstack-code-${challenge.slug}`, data.draft.code);
+              }
+            }
             if (data.draft.explanation) {
               localStorage.setItem(`proofstack-answers-${challenge.slug}`, data.draft.explanation);
               try { setExplanationAnswers(JSON.parse(data.draft.explanation)); } catch {}
             }
-            // A simple page reload to apply the loaded code, or we could update state
             window.location.reload();
           }
         }).catch(() => {});
     }
-  }, [challenge.id, challenge.slug]);
+  }, [challenge.id, challenge.slug, isMultiFile]);
 
   // Cloud autosave
   useEffect(() => {
     const interval = setInterval(() => {
+      const currentCodePayload = isMultiFile && Object.keys(filesRef.current).length > 0
+        ? JSON.stringify(filesRef.current)
+        : codeRef.current;
       fetch("/api/drafts", {
          method: "POST",
          headers: { "Content-Type": "application/json" },
          body: JSON.stringify({ 
            challengeId: challenge.id, 
-           code: codeRef.current, 
+           code: currentCodePayload, 
            explanation: JSON.stringify(explanationAnswers) 
          })
       }).catch(() => {});
     }, 5000);
     return () => clearInterval(interval);
-  }, [challenge.id, explanationAnswers]);
+  }, [challenge.id, explanationAnswers, isMultiFile]);
+
+  const handleResetCode = () => {
+    if (confirm("Reset code to the original starter template? Any unsaved edits will be replaced.")) {
+      if (isMultiFile) {
+        localStorage.removeItem(`proofstack-files-${challenge.slug}`);
+      } else {
+        localStorage.removeItem(`proofstack-code-${challenge.slug}`);
+      }
+      window.location.reload();
+    }
+  };
 
   const [useHint, setUseHint] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(false);
@@ -228,7 +339,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
   const [testResults, setTestResults] = useState<TestCaseItem[]>([]);
   const [activeTestTab, setActiveTestTab] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<"output" | "testcases" | "terminal">("output");
-  const [showExplorer, setShowExplorer] = useState(false);
+  const [showExplorer, setShowExplorer] = useState(isMultiFile);
   const [recordingIndex, setRecordingIndex] = useState<number | null>(null);
   const recognitionRef = useRef<any>(null);
   const lastRunHashRef = useRef<string | null>(null);
@@ -389,7 +500,11 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         ? explanationQuestions.map((q, i) => `Q: ${q}\nA: ${explanationAnswers[i] || "No answer provided"}`).join("\n\n")
         : Object.values(explanationAnswers).filter(Boolean).join(" | ") || "No explanation provided.";
       
-    const currentHash = JSON.stringify({ code: codeRef.current, explanation: currentExplanationPayload });
+    const payloadCode = isMultiFile && Object.keys(filesRef.current).length > 0
+      ? JSON.stringify(filesRef.current)
+      : codeRef.current;
+
+    const currentHash = JSON.stringify({ code: payloadCode, explanation: currentExplanationPayload });
     
     let finalAction = action as string;
     let cachedResult = null;
@@ -406,7 +521,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           challengeId: challenge.id,
-          code: codeRef.current,
+          code: payloadCode,
           explanation: currentExplanationPayload,
           usedHint: useHint,
           usedAiAssist: useHint,
@@ -500,14 +615,44 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           </div>
           <div className={`w-px h-4 ${isLight ? "bg-[#E2E8F0]" : "bg-[#424242]"}`} />
           <button
-            onClick={() => handleNavigate(isJavaTrack ? "/zero-to-hero/java" : (isInfosysTrack ? "/zero-to-hero/infosys" : "/challenges"))}
+            onClick={() => handleNavigate(
+              isJavaExamPrepTrack ? "/zero-to-hero/java-exam-prep" :
+              isJavaTrack ? "/zero-to-hero/java" :
+              (isInfosysTrack ? "/zero-to-hero/infosys" : "/challenges")
+            )}
             className={`flex items-center gap-1.5 text-xs font-mono transition-colors ${
               isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
             }`}
           >
             <ChevronRight size={14} className="rotate-180" />
-            {isJavaTrack ? "Java Track" : (isInfosysTrack ? "Infosys Track" : "Challenges")}
+            {isJavaExamPrepTrack ? "Java Exam Prep" : isJavaTrack ? "Java Track" : (isInfosysTrack ? "Infosys Track" : "Challenges")}
           </button>
+          <div className={`w-px h-4 ${isLight ? "bg-[#E2E8F0]" : "bg-[#424242]"}`} />
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => prevSlug && handleNavigate(`/challenges/${prevSlug}`)}
+              disabled={!prevSlug}
+              title={prevSlug ? "Previous Question" : "First Question"}
+              className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                isLight ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+              }`}
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span className={`text-[11px] font-mono px-1 rounded ${isLight ? "text-[#475569] bg-[#F1F5F9]" : "text-[#a1a1aa] bg-[#27272a]"}`}>
+              {currentTrackIndex !== -1 ? `${currentTrackIndex + 1} / ${trackQuestions.length}` : ""}
+            </span>
+            <button
+              onClick={() => nextSlug && handleNavigate(`/challenges/${nextSlug}`)}
+              disabled={!nextSlug}
+              title={nextSlug ? "Next Question" : "Last Question"}
+              className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                isLight ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+              }`}
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -759,9 +904,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                 {challenge.title}
               </h1>
 
-              <p className={`text-xs leading-relaxed ${isLight ? "text-[#4B5563]" : "text-[#a1a1aa]"}`}>
-                {challenge.description}
-              </p>
+              <MarkdownView content={challenge.description} isLight={isLight} />
 
               <div className="space-y-2">
                 <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
@@ -939,11 +1082,20 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               theme={isLight ? (sandpackLightTheme as any) : "dark"}
               files={files}
               options={{
-                visibleFiles: [mainFileName],
-                activeFile: mainFileName,
+                visibleFiles: visibleFileNames,
+                activeFile: visibleFileNames.includes("/Employee.java")
+                  ? "/Employee.java"
+                  : visibleFileNames.includes("/Main.java")
+                  ? "/Main.java"
+                  : visibleFileNames[0],
               }}
             >
-              <CodeUpdater onChange={(c) => { codeRef.current = c; }} slug={challenge.slug} />
+              <CodeUpdater
+                onChange={(c) => { codeRef.current = c; }}
+                onFilesChange={(f) => { filesRef.current = f; }}
+                slug={challenge.slug}
+                isMultiFile={isMultiFile}
+              />
               <div className="absolute inset-0 flex flex-col">
                 {/* TOP EDITOR */}
                 <PanelGroup orientation="vertical" className="w-full h-full">
@@ -983,6 +1135,18 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                               {/* Sandpack FileTabs uses its own styling but fits in flex */}
                               <FileTabs />
                             </div>
+                            <button
+                              onClick={handleResetCode}
+                              className={`h-7 px-2.5 mr-2 rounded text-[11px] font-mono flex items-center gap-1 transition-colors border ${
+                                isLight
+                                  ? "bg-white hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937] border-[#E2E8F0]"
+                                  : "bg-[#252526] hover:bg-[#333333] text-[#a1a1aa] hover:text-white border-[#333333]"
+                              }`}
+                              title="Reset code to original starter template"
+                            >
+                              <RotateCcw size={12} />
+                              <span>Reset</span>
+                            </button>
                           </div>
                           <div className="flex-1 min-h-0 relative">
                             <SandpackCodeEditor

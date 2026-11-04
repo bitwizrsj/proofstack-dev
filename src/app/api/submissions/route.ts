@@ -7,6 +7,7 @@ import { executeJavaCode, executePythonCode, executeCCode } from "@/lib/piston";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
 import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
+import { ALL_JAVA_EXAM_PREP_QUESTIONS } from "@/data/javaExamPrep";
 
 // Map skill keys to User model field names
 const SKILL_FIELD_MAP: Record<string, string> = {
@@ -27,8 +28,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { challengeId, code, explanation, usedHint, usedAiAssist, aiAssistPrompts, action, cachedResult, isReact, language } =
-      await req.json();
+    const {
+      challengeId,
+      code,
+      explanation,
+      usedHint,
+      usedAiAssist,
+      aiAssistPrompts,
+      action,
+      cachedResult,
+      isReact,
+      language,
+      testSummary,
+      changedFiles,
+      aiInvestigation,
+    } = await req.json();
 
     if (!challengeId || !explanation) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
@@ -55,6 +69,7 @@ export async function POST(req: Request) {
     let passed = false;
     let finalCorrectness = 0;
     let explanationScore = 0;
+    let investigationScore = 8;
     let finalFeedback = "";
     let strengths = "";
     let improvements = "";
@@ -67,6 +82,7 @@ export async function POST(req: Request) {
       passed = cachedResult.passed;
       finalCorrectness = cachedResult.correctness;
       explanationScore = cachedResult.explanation;
+      investigationScore = cachedResult.investigationScore ?? 8;
       finalFeedback = cachedResult.feedback;
       strengths = cachedResult.strengths;
       improvements = cachedResult.improvements;
@@ -75,7 +91,7 @@ export async function POST(req: Request) {
       model = cachedResult.model;
     } else {
       // 1. Find the question context (Java, React, or Infosys)
-      const questionData = [...ALL_JAVA_QUESTIONS, ...ALL_REACT_QUESTIONS, ...ALL_INFOSYS_QUESTIONS].find(q => q.slug === challenge.slug);
+      const questionData = [...ALL_JAVA_QUESTIONS, ...ALL_REACT_QUESTIONS, ...ALL_INFOSYS_QUESTIONS, ...ALL_JAVA_EXAM_PREP_QUESTIONS].find(q => q.slug === challenge.slug);
       const testCases = questionData?.testCases || [];
 
       let isCodeCorrect = false;
@@ -84,10 +100,17 @@ export async function POST(req: Request) {
       const isInfosysBypass = explanation === "Infosys track bypass";
       const activeTestCases = action === "run" ? testCases.filter((tc: any) => !tc.isHidden) : testCases;
 
-      // Execution (Piston for Java/Python/C, Skip for React frontend client evaluation)
+      // Execution (Piston for Java/Python/C, Client Test Runner for React)
       if (isReact) {
-        stdout = "Client-side compilation and tests executed in Sandpack.";
-        isCodeCorrect = true;
+        if (testSummary && typeof testSummary.total === "number" && testSummary.total > 0) {
+          isCodeCorrect = testSummary.fail === 0 && testSummary.pass > 0;
+          finalCorrectness = isCodeCorrect ? 10 : Math.round((testSummary.pass / testSummary.total) * 10);
+          stdout = `Jest / RTL Unit Tests: ${testSummary.pass}/${testSummary.total} passed.`;
+        } else {
+          stdout = "Client-side compilation and tests executed in Sandpack.";
+          isCodeCorrect = true;
+          finalCorrectness = 10;
+        }
       } else if (activeTestCases.length > 0) {
         let allPassed = true;
         for (let i = 0; i < activeTestCases.length; i++) {
@@ -102,8 +125,9 @@ export async function POST(req: Request) {
             ? await executeCCode(code || "", tc.input)
             : await executeJavaCode(code || "", tc.input);
           
-          const runOut = result.stdout.trim();
-          const expOut = tc.expectedOutput.trim();
+          const normalize = (s: string) => (s || "").replace(/\r\n/g, "\n").split("\n").map(l => l.trimEnd()).join("\n").trim();
+          const runOut = normalize(result.stdout);
+          const expOut = normalize(tc.expectedOutput);
           const casePassed = runOut === expOut && result.code === 0;
 
           combinedStdout += `Test Case ${i + 1}:\nInput: ${tc.input || "(none)"}\nOutput: ${result.stdout || "(none)"}`;
@@ -124,7 +148,9 @@ export async function POST(req: Request) {
         isCodeCorrect = allPassed;
       }
 
-      stdout = activeTestCases.length > 0 ? combinedStdout.trim() : "";
+      if (!isReact) {
+        stdout = activeTestCases.length > 0 ? combinedStdout.trim() : "";
+      }
 
       // Skip AI evaluation for Infosys bypass — rely purely on test execution
       if (isInfosysBypass) {
@@ -161,6 +187,7 @@ export async function POST(req: Request) {
             feedback: evaluationResult.feedback,
             correctness: 0,
             explanation: 0,
+            investigationScore: 0,
             strengths: evaluationResult.strengths,
             improvements: evaluationResult.improvements,
             skillsImproved: evaluationResult.skillsImproved,
@@ -171,7 +198,10 @@ export async function POST(req: Request) {
           });
         }
 
-        finalCorrectness = activeTestCases.length > 0 ? (isCodeCorrect ? 10 : 0) : evaluationResult.correctness;
+        if (!isReact) {
+          finalCorrectness = activeTestCases.length > 0 ? (isCodeCorrect ? 10 : 0) : evaluationResult.correctness;
+        }
+        investigationScore = evaluationResult.investigationScore ?? (usedAiAssist ? 8 : 10);
 
         if (evaluationResult.isCheating) {
           finalCorrectness = 0;
@@ -190,6 +220,7 @@ export async function POST(req: Request) {
         feedback: finalFeedback,
         correctness: finalCorrectness,
         explanation: explanationScore,
+        investigationScore,
         strengths,
         improvements,
         skillsImproved,
@@ -248,7 +279,7 @@ export async function POST(req: Request) {
         challengeId: challenge.id,
         correctness: finalCorrectness,
         explanation: explanationScore,
-        debugging: finalCorrectness,
+        debugging: investigationScore,
         codeQuality: 8,
         edgeCases: 7,
         totalScore,
@@ -300,6 +331,7 @@ export async function POST(req: Request) {
       feedback: finalFeedback,
       correctness: finalCorrectness,
       explanation: explanationScore,
+      investigationScore,
       strengths,
       improvements,
       skillsImproved,

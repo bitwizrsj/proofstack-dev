@@ -4,6 +4,8 @@ import { Challenge } from "@prisma/client";
 export type GradingResult = {
   correctness: number;      // 0-10
   explanationScore: number; // 0-10
+  investigationScore?: number; // 0-10
+  investigationNotes?: string;
   isCheating: boolean;
   feedback: string;
   strengths: string;
@@ -51,7 +53,7 @@ export async function evaluateSubmission(
   challenge: Challenge,
   code: string,
   explanation: string,
-  options?: { usedAiAssist?: boolean; aiPrompts?: number }
+  options?: { usedAiAssist?: boolean; aiPrompts?: number; aiHistory?: any[] }
 ): Promise<GradingResult & { model: string }> {
   const provider = process.env.AI_PROVIDER || "gemini";
 
@@ -120,15 +122,17 @@ ${parsed.prevention || "Not specified."}
 
 
   const prompt = `
-You are a senior software engineer acting as a learning coach, evaluating a practice submission.
+You are a senior software engineer acting as a learning coach, evaluating an evidence-based practice submission.
 Your goal is to help the engineer improve — be constructive and specific.
 
 Return ONLY a valid JSON object matching this schema:
 {
   "correctness": number (0-10),
   "explanationScore": number (0-10),
+  "investigationScore": number (0-10),
+  "investigationNotes": "string (1-2 sentences evaluating the quality and discipline of their investigation and AI usage)",
   "isCheating": boolean,
-  "feedback": "string (3-4 sentences. If they lose points on the explanation, you MUST explicitly quote or mention which specific Question they answered poorly.)",
+  "feedback": "string (3-4 sentences. Mention key observations on their code and technical reasoning.)",
   "strengths": "string (1 specific thing they did well)",
   "improvements": "string (1 specific thing to focus on next time)",
   "skillsImproved": ["array", "of", "skill", "keys"]
@@ -140,17 +144,18 @@ Challenge Title: ${challenge.title}
 Challenge Type: ${challengeType}
 Challenge Description: ${challenge.description}
 Expected Behavior: ${challenge.expectedBehavior}
-${options?.usedAiAssist ? `\nNote: The engineer used an AI assistant (${options.aiPrompts ?? 0} prompts). This is encouraged — evaluate whether they verified and improved the AI output.\n` : ""}
+${options?.usedAiAssist ? `\nCandidate AI Investigation Activity: Used AI Investigation with ${options.aiPrompts ?? 0} prompts. Evaluate whether they asked thoughtful, analytical questions and verified the output, or simply copy-pasted without understanding.\n` : "\nCandidate did not use AI Investigation.\n"}
 
 ${isCodeChallenge ? `User's Code:\n\`\`\`\n${formattedCode}\n\`\`\`` : ""}
 
-User's Rich Explanation / Analysis:
+User's Submission & Technical Reasoning Evidence:
 ${formattedExplanation}
 
 Evaluation rubric:
-- isCheating: true ONLY if the User's Code simply hardcodes the expected output strings instead of implementing the required logic (e.g., printing test case results directly). Otherwise false.
-- Correctness (0-10): Grade the accuracy and depth of the written explanation. Score 7+ means pass.
-- ExplanationScore (0-10): Grade the answers to the questions provided. If the score is < 10, your 'feedback' MUST explicitly state which question they missed or answered incorrectly.
+- isCheating: true ONLY if the User's Code simply hardcodes the expected output strings instead of implementing the required logic. Otherwise false.
+- Correctness (0-10): Grade code correctness, adherence to props, and test passing evidence.
+- ExplanationScore (0-10): Grade the technical reasoning and Concept Check responses.
+- InvestigationScore (0-10): Grade the investigation quality. If AI was used, reward analytical questions, inspecting diffs, and understanding edge cases; penalize blind copy-pasting. If AI was not needed and code is clean, award 8-10.
 - skillsImproved: List which skills from ${JSON.stringify(defaultSkills)} this submission demonstrates.
 
 Output ONLY the JSON object.
@@ -163,6 +168,7 @@ Output ONLY the JSON object.
 
     return {
       ...parsed,
+      investigationScore: typeof parsed.investigationScore === "number" ? parsed.investigationScore : 8,
       skillsImproved: parsed.skillsImproved?.length ? parsed.skillsImproved : defaultSkills,
       model: "Gemini 2.5 Flash",
     };

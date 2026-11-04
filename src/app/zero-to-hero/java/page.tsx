@@ -40,41 +40,41 @@ export default async function ZeroToHeroPage() {
   const progressPercent = totalActive > 0 ? (passedCount / totalActive) * 100 : 0;
 
   return (
-    <div className="min-h-screen bg-[#1e1e1e] text-[#e3e3e3] pb-24">
+    <div className="min-h-screen pb-24">
       {/* HEADER */}
-      <section className="border-b border-[#333333] bg-[#252526] py-12">
+      <section className="border-b border-theme surface py-12">
         <div className="max-w-7xl mx-auto px-6">
           <Link
             href="/zero-to-hero"
-            className="inline-flex items-center gap-2 text-xs font-mono text-[#a1a1aa] hover:text-white mb-6 transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-mono text-fg-subtle hover:text-fg mb-6 transition-colors"
           >
             <ArrowLeft size={14} /> Back to Tracks
           </Link>
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 mb-3 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400 font-mono text-xs uppercase tracking-wider">
+              <div className="inline-flex items-center gap-2 px-3 py-1 mb-3 rounded border border-amber-500/30 bg-amber-500/10 text-amber-500 font-mono text-xs uppercase tracking-wider">
                 <span>☕ Java Track</span>
                 <span>•</span>
-                <span className="font-bold">150 Questions Total</span>
+                <span className="font-bold">{ALL_JAVA_QUESTIONS.length} Questions Total</span>
               </div>
-              <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white">
+              <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-fg">
                 Java <span className="text-amber-500">Zero to Hero</span> Practice Roadmap
               </h1>
-              <p className="mt-2 text-sm text-[#a1a1aa] max-w-2xl leading-relaxed">
+              <p className="mt-2 text-sm text-fg-muted max-w-2xl leading-relaxed">
                 A structured practice roadmap. Solve foundational logic, array algorithms, data structures, recursion, dynamic programming, and system design problems.
               </p>
             </div>
 
-            <div className="surface p-4 border border-[#424242] rounded font-mono text-[#a1a1aa] text-xs space-y-2 min-w-[240px]">
+            <div className="surface p-4 border border-theme rounded font-mono text-fg-muted text-xs space-y-2 min-w-[240px]">
               <div className="flex justify-between">
                 <span>Your Progress:</span>
-                <span className="text-amber-400 font-bold">{passedCount} / {totalActive} Solved</span>
+                <span className="text-amber-500 font-bold">{passedCount} / {totalActive} Solved</span>
               </div>
-              <div className="w-full bg-[#1e1e1e] h-2 rounded-full overflow-hidden border border-[#424242]">
+              <div className="w-full surface-2 h-2 rounded-full overflow-hidden border border-theme">
                 <div className="bg-amber-500 h-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
               </div>
-              <p className="text-[10px] text-[#a1a1aa]">
+              <p className="text-[10px] text-fg-subtle">
                 {passedCount === totalActive 
                   ? "Incredible! You've mastered all current challenges." 
                   : "Keep going! Master these to reach hero status."}
@@ -95,30 +95,30 @@ export default async function ZeroToHeroPage() {
           return (
             <div
               key={cat.id}
-              className="surface border border-[#333333] rounded-lg overflow-hidden"
+              className="surface border border-theme rounded-lg overflow-hidden shadow-sm"
             >
               {/* Category Header */}
-              <div className="bg-[#13131a] px-6 py-4 border-b border-[#333333] flex flex-wrap items-center justify-between gap-4">
+              <div className="surface-2 px-6 py-4 border-b border-theme flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded bg-amber-500/10 border border-amber-500/30 flex items-center justify-center font-mono font-bold text-xs text-amber-400">
+                  <span className="w-7 h-7 rounded bg-amber-500/10 border border-amber-500/30 flex items-center justify-center font-mono font-bold text-xs text-amber-500">
                     {cat.id}
                   </span>
                   <div>
-                    <h2 className="font-display text-lg font-medium text-white flex items-center gap-2">
+                    <h2 className="font-display text-lg font-medium text-fg flex items-center gap-2">
                       {cat.title}
-                      <span className="text-xs font-mono text-[#a1a1aa]">({cat.range})</span>
+                      <span className="text-xs font-mono text-fg-subtle">({cat.range})</span>
                     </h2>
-                    <p className="text-xs text-[#a1a1aa]">{cat.description}</p>
+                    <p className="text-xs text-fg-muted">{cat.description}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 font-mono text-xs">
                   {activeCount > 0 ? (
-                    <span className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px]">
+                    <span className="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[11px]">
                       {activeCount} / {categoryQuestions.length} Questions Ready
                     </span>
                   ) : (
-                    <span className="px-2.5 py-1 rounded bg-zinc-800/80 border border-zinc-700 text-zinc-400 text-[11px]">
+                    <span className="px-2.5 py-1 rounded surface border border-theme text-fg-subtle text-[11px]">
                       Coming in Draft 2
                     </span>
                   )}
@@ -126,41 +126,41 @@ export default async function ZeroToHeroPage() {
               </div>
 
               {/* Questions List */}
-              <div className="divide-y divide-[#1e1e1e]">
+              <div className="divide-y border-theme-subtle">
                 {categoryQuestions.map((q) => (
                   <div
                     key={q.id}
                     className={`px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-                      q.active ? "hover:bg-[#15151c]" : "opacity-60 bg-[#0d0d10]"
+                      q.active ? "hover:bg-amber-500/[0.04]" : "opacity-60 surface-2"
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <span className="font-mono text-xs text-[#666675] w-8 pt-0.5">
+                      <span className="font-mono text-xs text-fg-subtle w-8 pt-0.5">
                         #{q.id}
                       </span>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className={`text-sm font-medium ${q.active ? "text-white" : "text-[#9999a5]"}`}>
+                          <h3 className={`text-sm font-medium ${q.active ? "text-fg" : "text-fg-muted"}`}>
                             {q.title}
                           </h3>
                           {q.active && (
                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase border ${
                               passedSlugs.has(q.slug) 
-                                ? "bg-amber-500/10 text-amber-400 border-amber-500/20" 
-                                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                ? "bg-amber-500/10 text-amber-500 border-amber-500/20" 
+                                : "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
                             }`}>
                               {passedSlugs.has(q.slug) ? "Solved" : "Active"}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#777785] mt-0.5 line-clamp-1">
+                        <p className="text-xs text-fg-subtle mt-0.5 line-clamp-1">
                           {q.description}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3 sm:self-center">
-                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-[#424242] text-[#a1a1aa]">
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-theme text-fg-subtle">
                         {q.difficulty}
                       </span>
 
@@ -169,7 +169,7 @@ export default async function ZeroToHeroPage() {
                           href={`/challenges/${q.slug}`}
                           className={`px-3.5 py-1.5 rounded text-xs font-mono font-medium flex items-center gap-1.5 hover:scale-[1.02] active:scale-95 transition-all ${
                             passedSlugs.has(q.slug) 
-                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20" 
+                              ? "bg-amber-500/10 text-amber-500 border border-amber-500/20 hover:bg-amber-500/20" 
                               : "btn-primary"
                           }`}
                         >
@@ -177,7 +177,7 @@ export default async function ZeroToHeroPage() {
                           {passedSlugs.has(q.slug) ? "Review Solution" : "Solve & Run"}
                         </Link>
                       ) : (
-                        <span className="px-3 py-1.5 rounded border border-[#23232c] text-[11px] font-mono text-[#71717a] flex items-center gap-1.5 cursor-not-allowed">
+                        <span className="px-3 py-1.5 rounded border border-theme text-[11px] font-mono text-fg-subtle flex items-center gap-1.5 cursor-not-allowed">
                           <Lock size={12} />
                           Locked
                         </span>

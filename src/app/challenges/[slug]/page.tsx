@@ -8,6 +8,7 @@ import InfosysWorkspace from "@/components/InfosysWorkspace";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
 import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
+import { ALL_JAVA_EXAM_PREP_QUESTIONS } from "@/data/javaExamPrep";
 
 export default async function ChallengeDetailPage({
   params,
@@ -26,9 +27,69 @@ export default async function ChallengeDetailPage({
     where: { slug },
   });
 
+  const javaQ = ALL_JAVA_QUESTIONS.find((q) => q.slug === slug);
+  const reactQ = ALL_REACT_QUESTIONS.find((q) => q.slug === slug);
+  const javaExamQ = ALL_JAVA_EXAM_PREP_QUESTIONS.find((q) => q.slug === slug);
+
+  if (challenge && javaExamQ) {
+    if (challenge.starterCode !== javaExamQ.starterCode || challenge.description !== javaExamQ.description || challenge.title !== javaExamQ.title) {
+      challenge = await prisma.challenge.update({
+        where: { id: challenge.id },
+        data: {
+          title: javaExamQ.title,
+          starterCode: javaExamQ.starterCode,
+          description: javaExamQ.description,
+          expectedBehavior: javaExamQ.expectedBehavior,
+        },
+      });
+    }
+  } else if (challenge && javaQ) {
+    const freshStarter = JSON.stringify({ "Main.java": javaQ.starterCode });
+    if (challenge.starterCode !== freshStarter) {
+      challenge = await prisma.challenge.update({
+        where: { id: challenge.id },
+        data: {
+          starterCode: freshStarter,
+          description: javaQ.description,
+          expectedBehavior: javaQ.expectedBehavior,
+        },
+      });
+    }
+  } else if (challenge && reactQ) {
+    if (challenge.starterCode !== reactQ.starterCode || challenge.description !== reactQ.description || challenge.title !== reactQ.title) {
+      challenge = await prisma.challenge.update({
+        where: { id: challenge.id },
+        data: {
+          title: reactQ.title,
+          starterCode: reactQ.starterCode,
+          description: reactQ.description,
+          expectedBehavior: reactQ.expectedBehavior,
+        },
+      });
+    }
+  }
+
   if (!challenge) {
-    const javaQ = ALL_JAVA_QUESTIONS.find((q) => q.slug === slug);
-    if (javaQ) {
+    if (javaExamQ) {
+      challenge = await prisma.challenge.create({
+        data: {
+          slug: javaExamQ.slug,
+          title: javaExamQ.title,
+          difficulty: javaExamQ.difficulty,
+          category: "backend",
+          challengeType: "debug_fix",
+          language: "java",
+          description: javaExamQ.description,
+          expectedBehavior: javaExamQ.expectedBehavior,
+          starterCode: javaExamQ.starterCode,
+          hints: JSON.stringify(javaExamQ.hints),
+          tags: JSON.stringify(["java", "exam-prep", "zero-to-hero", javaExamQ.category]),
+          skillTags: JSON.stringify(["backend", "architecture", "debugging"]),
+          points: 150,
+          estimatedMinutes: 45,
+        },
+      });
+    } else if (javaQ) {
       challenge = await prisma.challenge.create({
         data: {
           slug: javaQ.slug,

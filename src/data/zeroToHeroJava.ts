@@ -17,6 +17,20 @@ export type Challenge = {
 };
 export type ZeroToHeroQuestion = Challenge;
 
+import {
+  ARRAY_QUESTIONS_26_TO_45,
+  MATRIX_QUESTIONS_46_TO_55,
+  STRING_QUESTIONS_56_TO_80,
+  OOP_QUESTIONS_81_TO_95,
+  LINKED_LIST_QUESTIONS_96_TO_110,
+  STACK_QUEUE_QUESTIONS_111_TO_125,
+  TREE_QUESTIONS_126_TO_140,
+  HASHING_QUESTIONS_141_TO_150,
+  RECURSION_QUESTIONS_151_TO_160,
+  DP_QUESTIONS_161_TO_170,
+  ADVANCED_QUESTIONS_171_TO_175,
+} from "./zeroToHeroJavaQuestions";
+
 // Generate tailored explanation questions based on the topic
 function getQuestionsForTitle(title: string): string[] {
   const t = title.toLowerCase();
@@ -53,6 +67,9 @@ function getQuestionsForTitle(title: string): string[] {
   } else if (t.includes('dp') || t.includes('subsequence') || t.includes('stairs') || t.includes('knapsack') || t.includes('path') || t.includes('robber')) {
     q1 = "Did you use memoization (top-down) or tabulation (bottom-up)? Why?";
     q2 = "Can you describe the state representation and the transition formula for your DP approach?";
+  } else if (t.includes('class') || t.includes('object') || t.includes('inherit') || t.includes('polymorph') || t.includes('interface') || t.includes('encapsul') || t.includes('abstract') || t.includes('exception')) {
+    q1 = "How does this design adhere to key Object-Oriented principles (encapsulation, abstraction, inheritance)?";
+    q2 = "Why did you choose this specific access modifier or interface design?";
   } else if (t.includes('design') || t.includes('system') || t.includes('implement')) {
     q1 = "What data structures did you choose to back this system and why?";
     q2 = "How would your design handle concurrent access from multiple threads?";
@@ -73,16 +90,17 @@ export interface ZeroToHeroCategory {
 
 export const ZERO_TO_HERO_CATEGORIES: ZeroToHeroCategory[] = [
   { id: 1, title: "Basic Programming", range: "1–20", description: "Fundamental control flow, math, and number manipulation." },
-  { id: 2, title: "Arrays", range: "21–45", description: "Traversal, searching, sorting, multi-dimensional array operations." },
-  { id: 3, title: "Strings", range: "46–70", description: "String manipulation, pattern matching, sliding window on text." },
-  { id: 4, title: "Linked List", range: "71–85", description: "Singly/doubly linked lists, cycle detection, multi-pointer strategies." },
-  { id: 5, title: "Stack & Queue", range: "86–100", description: "LIFO & FIFO structures, expression evaluation, monotonic stacks." },
-  { id: 6, title: "Trees & BST", range: "101–115", description: "Binary trees, traversals, BST properties, ancestor problems." },
-  { id: 7, title: "Hashing", range: "116–125", description: "HashMaps, HashSets, frequency counting, fast O(1) lookups." },
-  { id: 8, title: "Recursion & Backtracking", range: "126–135", description: "Subsets, permutations, N-Queens, maze traversal." },
-  { id: 9, title: "Dynamic Programming", range: "136–145", description: "Memoization, tabulation, subproblem optimization." },
-  { id: 10, title: "Advanced Problems", range: "146–150", description: "System design basics, LRU caches, multithreading, system architectures." },
-  { id: 11, title: "2D Arrays", range: "151–160", description: "Matrix creation, traversal, searching, rotation, transpose, spiral order, and more." },
+  { id: 2, title: "Arrays", range: "21–45", description: "Traversal, searching, sorting, and core 1D array operations." },
+  { id: 3, title: "2D Arrays", range: "46–55", description: "Matrix creation, traversal, searching, rotation, transpose, spiral order, and more." },
+  { id: 4, title: "Strings", range: "56–80", description: "String manipulation, pattern matching, sliding window on text." },
+  { id: 5, title: "Object-Oriented Programming", range: "81–95", description: "Classes, encapsulation, inheritance, polymorphism, abstraction, interfaces, exception handling, and deep copy." },
+  { id: 6, title: "Linked List", range: "96–110", description: "Singly/doubly linked lists, cycle detection, multi-pointer strategies." },
+  { id: 7, title: "Stack & Queue", range: "111–125", description: "LIFO & FIFO structures, expression evaluation, monotonic stacks." },
+  { id: 8, title: "Trees & BST", range: "126–140", description: "Binary trees, traversals, BST properties, ancestor problems." },
+  { id: 9, title: "Hashing", range: "141–150", description: "HashMaps, HashSets, frequency counting, fast O(1) lookups." },
+  { id: 10, title: "Recursion & Backtracking", range: "151–160", description: "Subsets, permutations, N-Queens, maze traversal." },
+  { id: 11, title: "Dynamic Programming", range: "161–170", description: "Memoization, tabulation, subproblem optimization." },
+  { id: 12, title: "Advanced Problems", range: "171–175", description: "System design basics, LRU caches, multithreading, system architectures." },
 ];
 
 export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
@@ -129,7 +147,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "5\n10", expectedOutput: "a = 10, b = 5" },
       { input: "100\n-50", expectedOutput: "a = -50, b = 100" },
-      { input: "0\n0", expectedOutput: "a = 0, b = 0" }
+      { input: "0\n0", expectedOutput: "a = 0, b = 0" },
+      { input: "-25\n-75", expectedOutput: "a = -75, b = -25", isHidden: true },
+      { input: "123456\n654321", expectedOutput: "a = 654321, b = 123456", isHidden: true }
     ]
   },
   {
@@ -141,15 +161,17 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q3-even-or-odd",
     difficulty: "easy",
     description: "Given an integer `n`, determine if it is Even or Odd using arithmetic operators.",
-    expectedBehavior: "Read an integer from stdin and print 'Even' if n % 2 == 0, otherwise print 'Odd'.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static boolean isEven(int n) {\n        // Return true if even, false if odd\n        return false;\n    }\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int num = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
-    hints: ["Use the modulus operator % 2.", "Alternatively check the least significant bit with (n & 1) == 0."],
+    expectedBehavior: "Read an integer from stdin and print 'Even' if n is even, otherwise print 'Odd'.",
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int num = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
+    hints: ["Use the modulus operator % 2.", "Alternatively check the least significant bit with (num & 1) == 0."],
     active: true,
     testCases: [
       { input: "42", expectedOutput: "Even" },
       { input: "7", expectedOutput: "Odd" },
       { input: "0", expectedOutput: "Even" },
-      { input: "-5", expectedOutput: "Odd" }
+      { input: "-5", expectedOutput: "Odd", isHidden: true },
+      { input: "-18", expectedOutput: "Even", isHidden: true },
+      { input: "1000001", expectedOutput: "Odd", isHidden: true }
     ],
     explanationQuestions: [
       "What is the difference between using modulo (%) and bitwise AND (&) for this check?",
@@ -165,15 +187,18 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     categoryName: "1. Basic Programming (1–20)",
     slug: "java-q4-largest-of-three",
     difficulty: "easy",
-    description: "Write a function to return the largest of three integers `a`, `b`, and `c`.",
+    description: "Write a program to determine and print the largest of three integers `a`, `b`, and `c`.",
     expectedBehavior: "Read three integers from stdin and print the maximum value.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Write your logic here to find and print the largest number\n    }\n}`,
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int a = scanner.nextInt();\n        int b = scanner.nextInt();\n        int c = scanner.nextInt();\n        \n        // Write your logic here to find and print the largest number\n    }\n}`,
     hints: ["You can use conditional if-else statements or Math.max(a, Math.max(b, c))."],
     active: true,
     testCases: [
       { input: "10\n25\n15", expectedOutput: "25" },
       { input: "-5\n-1\n-10", expectedOutput: "-1" },
-      { input: "7\n7\n7", expectedOutput: "7" }
+      { input: "7\n7\n7", expectedOutput: "7" },
+      { input: "100\n50\n25", expectedOutput: "100", isHidden: true },
+      { input: "3\n9\n1", expectedOutput: "9", isHidden: true },
+      { input: "-50\n-50\n0", expectedOutput: "0", isHidden: true }
     ],
     explanationQuestions: [
       "How would you scale this to find the largest of N numbers?",
@@ -197,7 +222,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "42", expectedOutput: "Positive" },
       { input: "-7", expectedOutput: "Negative" },
-      { input: "0", expectedOutput: "Zero" }
+      { input: "0", expectedOutput: "Zero" },
+      { input: "99999", expectedOutput: "Positive", isHidden: true },
+      { input: "-1", expectedOutput: "Negative", isHidden: true }
     ],
     explanationQuestions: [
       "What happens if the number is exactly at the limit of an integer size?",
@@ -215,13 +242,16 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     difficulty: "easy",
     description: "Calculate n! (n factorial) for a non-negative integer n.",
     expectedBehavior: "Read a non-negative integer n from stdin and print its factorial. Handle 0! = 1.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here. (Hint: Use 'long' for the result)\n    }\n}`,
+    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here (use 'long' for the result to prevent overflow)\n    }\n}`,
     hints: ["Use a loop from 1 to n or recursion.", "Use `long` to prevent overflow for numbers > 12."],
     active: true,
     testCases: [
       { input: "5", expectedOutput: "120" },
       { input: "0", expectedOutput: "1" },
-      { input: "10", expectedOutput: "3628800" }
+      { input: "1", expectedOutput: "1" },
+      { input: "4", expectedOutput: "24", isHidden: true },
+      { input: "10", expectedOutput: "3628800", isHidden: true },
+      { input: "12", expectedOutput: "479001600", isHidden: true }
     ],
     explanationQuestions: [
       "What is the maximum factorial you can calculate using a standard 32-bit integer?",
@@ -245,7 +275,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "7", expectedOutput: "0 1 1 2 3 5 8" },
       { input: "1", expectedOutput: "0" },
-      { input: "5", expectedOutput: "0 1 1 2 3" }
+      { input: "5", expectedOutput: "0 1 1 2 3" },
+      { input: "2", expectedOutput: "0 1", isHidden: true },
+      { input: "10", expectedOutput: "0 1 1 2 3 5 8 13 21 34", isHidden: true }
     ],
     explanationQuestions: [
       "What is the time complexity of a recursive Fibonacci approach versus an iterative one?",
@@ -269,7 +301,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "12345", expectedOutput: "54321" },
       { input: "100", expectedOutput: "1" },
-      { input: "0", expectedOutput: "0" }
+      { input: "0", expectedOutput: "0" },
+      { input: "7", expectedOutput: "7", isHidden: true },
+      { input: "90807", expectedOutput: "70809", isHidden: true }
     ],
     explanationQuestions: [
       "How do you handle trailing zeros when reversing a number?",
@@ -294,7 +328,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
       { input: "121", expectedOutput: "true" },
       { input: "-121", expectedOutput: "false" },
       { input: "10", expectedOutput: "false" },
-      { input: "1331", expectedOutput: "true" }
+      { input: "1331", expectedOutput: "true", isHidden: true },
+      { input: "7", expectedOutput: "true", isHidden: true },
+      { input: "1234321", expectedOutput: "true", isHidden: true }
     ],
     explanationQuestions: [
       "Why is converting the number to a string often considered less efficient?",
@@ -319,7 +355,10 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
       { input: "29", expectedOutput: "true" },
       { input: "4", expectedOutput: "false" },
       { input: "1", expectedOutput: "false" },
-      { input: "97", expectedOutput: "true" }
+      { input: "2", expectedOutput: "true", isHidden: true },
+      { input: "0", expectedOutput: "false", isHidden: true },
+      { input: "97", expectedOutput: "true", isHidden: true },
+      { input: "49", expectedOutput: "false", isHidden: true }
     ],
     explanationQuestions: [
       "Why do we only need to check for factors up to the square root of the number?",
@@ -343,7 +382,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "10\n30", expectedOutput: "11 13 17 19 23 29" },
       { input: "1\n10", expectedOutput: "2 3 5 7" },
-      { input: "20\n25", expectedOutput: "23" }
+      { input: "20\n25", expectedOutput: "23" },
+      { input: "2\n5", expectedOutput: "2 3 5", isHidden: true },
+      { input: "14\n16", expectedOutput: "", isHidden: true }
     ],
     explanationQuestions: [
       "What is the Sieve of Eratosthenes and how does it improve finding prime ranges?",
@@ -367,7 +408,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "48\n18", expectedOutput: "6" },
       { input: "54\n24", expectedOutput: "6" },
-      { input: "7\n13", expectedOutput: "1" }
+      { input: "7\n13", expectedOutput: "1" },
+      { input: "100\n25", expectedOutput: "25", isHidden: true },
+      { input: "81\n27", expectedOutput: "27", isHidden: true }
     ],
     explanationQuestions: [
       "What is the Euclidean algorithm for finding the GCD?",
@@ -391,7 +434,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "12\n18", expectedOutput: "36" },
       { input: "3\n4", expectedOutput: "12" },
-      { input: "7\n14", expectedOutput: "14" }
+      { input: "7\n14", expectedOutput: "14" },
+      { input: "15\n20", expectedOutput: "60", isHidden: true },
+      { input: "9\n6", expectedOutput: "18", isHidden: true }
     ],
     explanationQuestions: [
       "How does the formula (A * B) / GCD(A, B) help in finding the LCM?",
@@ -415,7 +460,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "9842", expectedOutput: "4" },
       { input: "0", expectedOutput: "1" },
-      { input: "-55", expectedOutput: "2" }
+      { input: "-55", expectedOutput: "2" },
+      { input: "100000", expectedOutput: "6", isHidden: true },
+      { input: "7", expectedOutput: "1", isHidden: true }
     ],
     explanationQuestions: [
       "Why does dividing by 10 continuously count the digits?",
@@ -439,7 +486,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "1234", expectedOutput: "10" },
       { input: "5", expectedOutput: "5" },
-      { input: "-55", expectedOutput: "10" }
+      { input: "-55", expectedOutput: "10" },
+      { input: "909", expectedOutput: "18", isHidden: true },
+      { input: "1000", expectedOutput: "1", isHidden: true }
     ],
     explanationQuestions: [
       "What does the modulo 10 operation extract from the number?",
@@ -463,7 +512,10 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "153", expectedOutput: "true" },
       { input: "370", expectedOutput: "true" },
-      { input: "123", expectedOutput: "false" }
+      { input: "123", expectedOutput: "false" },
+      { input: "9474", expectedOutput: "true", isHidden: true },
+      { input: "9", expectedOutput: "true", isHidden: true },
+      { input: "10", expectedOutput: "false", isHidden: true }
     ],
     explanationQuestions: [
       "What defines an Armstrong number (Narcissistic number)?",
@@ -487,7 +539,10 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "28", expectedOutput: "true" },
       { input: "6", expectedOutput: "true" },
-      { input: "12", expectedOutput: "false" }
+      { input: "12", expectedOutput: "false" },
+      { input: "496", expectedOutput: "true", isHidden: true },
+      { input: "1", expectedOutput: "false", isHidden: true },
+      { input: "8", expectedOutput: "false", isHidden: true }
     ],
     explanationQuestions: [
       "What is a perfect number and how does it relate to its divisors?",
@@ -510,7 +565,8 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     active: true,
     testCases: [
       { input: "5", expectedOutput: "5 x 1 = 5\n5 x 2 = 10\n5 x 3 = 15\n5 x 4 = 20\n5 x 5 = 25\n5 x 6 = 30\n5 x 7 = 35\n5 x 8 = 40\n5 x 9 = 45\n5 x 10 = 50" },
-      { input: "2", expectedOutput: "2 x 1 = 2\n2 x 2 = 4\n2 x 3 = 6\n2 x 4 = 8\n2 x 5 = 10\n2 x 6 = 12\n2 x 7 = 14\n2 x 8 = 16\n2 x 9 = 18\n2 x 10 = 20" }
+      { input: "2", expectedOutput: "2 x 1 = 2\n2 x 2 = 4\n2 x 3 = 6\n2 x 4 = 8\n2 x 5 = 10\n2 x 6 = 12\n2 x 7 = 14\n2 x 8 = 16\n2 x 9 = 18\n2 x 10 = 20" },
+      { input: "7", expectedOutput: "7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70", isHidden: true }
     ],
     explanationQuestions: [
       "How do nested loops help when printing tables for multiple numbers?",
@@ -527,14 +583,16 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     slug: "java-q19-number-pyramid",
     difficulty: "easy",
     description: "Print a centered number pyramid pattern of height N.",
-    expectedBehavior: "Read N from stdin and print a centered number pyramid.",
+    expectedBehavior: "Read N from stdin and print a centered number pyramid. For each row i (1 to N), print (N - i) spaces followed by numbers 1 to i separated by a single space.",
     starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        \n        // Write your logic here\n    }\n}`,
     hints: ["Use nested loops for leading spaces and numbers."],
     active: true,
     testCases: [
-      { input: "3", expectedOutput: "  1 \n 1 2 \n1 2 3 \n" },
-      { input: "2", expectedOutput: " 1 \n1 2 \n" },
-      { input: "4", expectedOutput: "   1 \n  1 2 \n 1 2 3 \n1 2 3 4 \n" }
+      { input: "3", expectedOutput: "  1\n 1 2\n1 2 3" },
+      { input: "2", expectedOutput: " 1\n1 2" },
+      { input: "1", expectedOutput: "1" },
+      { input: "4", expectedOutput: "   1\n  1 2\n 1 2 3\n1 2 3 4", isHidden: true },
+      { input: "5", expectedOutput: "    1\n   1 2\n  1 2 3\n 1 2 3 4\n1 2 3 4 5", isHidden: true }
     ],
     explanationQuestions: [
       "How do outer loops and inner loops coordinate to form pyramid patterns?",
@@ -558,7 +616,9 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     testCases: [
       { input: "3", expectedOutput: "*\n**\n***" },
       { input: "1", expectedOutput: "*" },
-      { input: "5", expectedOutput: "*\n**\n***\n****\n*****" }
+      { input: "5", expectedOutput: "*\n**\n***\n****\n*****" },
+      { input: "2", expectedOutput: "*\n**", isHidden: true },
+      { input: "4", expectedOutput: "*\n**\n***\n****", isHidden: true }
     ],
     explanationQuestions: [
       "What is the relationship between the row number and the number of stars?",
@@ -689,469 +749,37 @@ export const ALL_JAVA_QUESTIONS: ZeroToHeroQuestion[] = [
     ]
   },
 
-  // ── Questions 26–150 placeholders for full syllabus track visibility ──
-  ...[
-    "Reverse an array", "Rotate an array left", "Rotate an array right", "Merge two sorted arrays",
-    "Sort an array", "Find missing number", "Find common elements between arrays", "Find intersection of arrays",
-    "Find union of arrays", "Move all zeros to the end", "Find maximum subarray sum (Kadane's Algorithm)",
-    "Find pair with a given sum", "Find triplet with a given sum", "Find equilibrium index", "Find frequency of elements",
-    "Count even and odd numbers", "Find majority element", "Rearrange positive and negative numbers",
-    "Find leaders in an array", "Find the longest consecutive sequence"
-  ].map((title, i) => ({
-    id: 26 + i,
-    title,
-    category: "arrays",
-    categoryIndex: 2,
-    categoryName: "2. Arrays (21–45)",
-    slug: `java-q${26 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "medium" as const,
-    description: `Solve the problem: ${title}.`,
-    expectedBehavior: "Correct algorithmic solution in Java.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 2. Arrays Continued (26–45) ──
+  ...ARRAY_QUESTIONS_26_TO_45,
 
-  // ── 3. Strings (46–70) ──
-  ...[
-    "Reverse a string", "Check if a string is a palindrome", "Count vowels and consonants", "Count words",
-    "Remove whitespace", "Remove duplicate characters", "Find duplicate characters", "Check if two strings are anagrams",
-    "Find the first non-repeated character", "Find the first repeated character", "Find the longest word",
-    "Count character frequency", "Compress a string", "Reverse words in a sentence", "Check if one string is a rotation of another",
-    "Convert lowercase to uppercase", "Find all substrings", "Find the longest common prefix", "Validate parentheses",
-    "Remove special characters", "Find the longest palindrome substring", "Check if a string contains only digits",
-    "Find the most frequent character", "Replace spaces with %20", "Check if two strings are isomorphic"
-  ].map((title, i) => ({
-    id: 46 + i,
-    title,
-    category: "strings",
-    categoryIndex: 3,
-    categoryName: "3. Strings (46–70)",
-    slug: `java-q${46 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "easy" as const,
-    description: `Solve the string problem: ${title}.`,
-    expectedBehavior: "Correct string algorithm.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 3. 2D Arrays (46–55) ──
+  ...MATRIX_QUESTIONS_46_TO_55,
 
-  // ── 4. Linked List (71–85) ──
-  ...[
-    "Create a singly linked list", "Reverse a linked list", "Detect a loop", "Find the middle node",
-    "Remove duplicates", "Merge two sorted linked lists", "Delete a node without the head pointer",
-    "Find the nth node from the end", "Check if a linked list is a palindrome", "Reverse in groups of K",
-    "Find the intersection point", "Detect and remove a cycle", "Flatten a linked list", "Sort a linked list",
-    "Clone a linked list with random pointers"
-  ].map((title, i) => ({
-    id: 71 + i,
-    title,
-    category: "linked_list",
-    categoryIndex: 4,
-    categoryName: "4. Linked List (71–85)",
-    slug: `java-q${71 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "medium" as const,
-    description: `Solve linked list problem: ${title}.`,
-    expectedBehavior: "Correct pointer manipulation in Java.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 4. Strings (56–80) ──
+  ...STRING_QUESTIONS_56_TO_80,
 
-  // ── 5. Stack & Queue (86–100) ──
-  ...[
-    "Implement a stack using an array", "Implement a stack using a linked list", "Implement a queue using an array",
-    "Implement a queue using a linked list", "Implement a queue using two stacks", "Implement a stack using two queues",
-    "Reverse a stack", "Reverse a queue", "Check balanced parentheses", "Next greater element",
-    "Stock span problem", "Min Stack", "Circular queue", "Evaluate postfix expression", "Infix to postfix conversion"
-  ].map((title, i) => ({
-    id: 86 + i,
-    title,
-    category: "stack_queue",
-    categoryIndex: 5,
-    categoryName: "5. Stack & Queue (86–100)",
-    slug: `java-q${86 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "medium" as const,
-    description: `Solve data structure problem: ${title}.`,
-    expectedBehavior: "Correct LIFO/FIFO execution.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 5. Object-Oriented Programming (81–95) ──
+  ...OOP_QUESTIONS_81_TO_95,
 
-  // ── 6. Trees & BST (101–115) ──
-  ...[
-    "Create a binary tree", "Inorder traversal", "Preorder traversal", "Postorder traversal",
-    "Level-order traversal", "Find tree height", "Count leaf nodes", "Check if two trees are identical",
-    "Check if a tree is balanced", "Find the Lowest Common Ancestor (LCA)", "Validate a Binary Search Tree (BST)",
-    "Find the kth smallest element in a BST", "Mirror a binary tree", "Diameter of a binary tree",
-    "Serialize and deserialize a binary tree"
-  ].map((title, i) => ({
-    id: 101 + i,
-    title,
-    category: "trees",
-    categoryIndex: 6,
-    categoryName: "6. Trees & BST (101–115)",
-    slug: `java-q${101 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "hard" as const,
-    description: `Solve tree problem: ${title}.`,
-    expectedBehavior: "Correct tree traversal / property validation.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 6. Linked List (96–110) ──
+  ...LINKED_LIST_QUESTIONS_96_TO_110,
 
-  // ── 7. Hashing (116–125) ──
-  ...[
-    "Two Sum problem", "Find duplicates using a HashSet", "Count frequencies using a HashMap",
-    "Group anagrams", "Find the first unique element", "Find the longest consecutive sequence",
-    "Detect duplicate values", "Find subarrays with sum K", "Find common elements", "LRU Cache implementation"
-  ].map((title, i) => ({
-    id: 116 + i,
-    title,
-    category: "hashing",
-    categoryIndex: 7,
-    categoryName: "7. Hashing (116–125)",
-    slug: `java-q${116 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "medium" as const,
-    description: `Solve hashing problem: ${title}.`,
-    expectedBehavior: "O(1) hash map operations.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 7. Stack & Queue (111–125) ──
+  ...STACK_QUEUE_QUESTIONS_111_TO_125,
 
-  // ── 8. Recursion & Backtracking (126–135) ──
-  ...[
-    "Factorial using recursion", "Fibonacci using recursion", "Generate all subsets", "Generate permutations",
-    "Solve the N-Queens problem", "Solve Sudoku", "Rat in a Maze", "Word Search", "Tower of Hanoi",
-    "Generate balanced parentheses"
-  ].map((title, i) => ({
-    id: 126 + i,
-    title,
-    category: "recursion",
-    categoryIndex: 8,
-    categoryName: "8. Recursion & Backtracking (126–135)",
-    slug: `java-q${126 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "hard" as const,
-    description: `Solve backtracking problem: ${title}.`,
-    expectedBehavior: "Correct recursive depth-first search logic.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: getQuestionsForTitle(title),
-    active: true,
-  })),
+  // ── 8. Trees & BST (126–140) ──
+  ...TREE_QUESTIONS_126_TO_140,
 
-  // ── 9. Dynamic Programming (136–145) ──
-  ...[
-    "Climbing stairs", "Coin change", "Knapsack (0/1)", "Longest Common Subsequence (LCS)",
-    "Longest Increasing Subsequence (LIS)", "Edit distance", "House Robber", "Maximum Product Subarray",
-    "Minimum Path Sum", "Partition Equal Subset Sum"
-  ].map((title, i) => ({
-    id: 136 + i,
-    title,
-    category: "dp",
-    categoryIndex: 9,
-    categoryName: "9. Dynamic Programming (136–145)",
-    slug: `java-q${136 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "hard" as const,
-    description: `Solve DP problem: ${title}.`,
-    expectedBehavior: "Optimal subproblem lookup / tabulation solution.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: [
-      "What is the time complexity of your solution and why?",
-      "Can you walk through your algorithm step-by-step?"
-    ],
-    active: true,
-  })),
+  // ── 9. Hashing (141–150) ──
+  ...HASHING_QUESTIONS_141_TO_150,
 
-  // ── 10. Advanced Problems (146–150) ──
-  ...[
-    "Implement an LRU Cache", "Design a Parking Lot system", "Design a Library Management System",
-    "Implement a URL Shortener", "Design a Multi-threaded Producer-Consumer system"
-  ].map((title, i) => ({
-    id: 146 + i,
-    title,
-    category: "advanced",
-    categoryIndex: 10,
-    categoryName: "10. Advanced Problems (146–150)",
-    slug: `java-q${146 + i}-${title.toLowerCase().replace(/[^a-z0-0]+/g, '-')}`,
-    difficulty: "expert" as const,
-    description: `Design & implement system problem: ${title}.`,
-    expectedBehavior: "Clean object oriented / multithreaded architecture.",
-    starterCode: `public class Main {\n    public static void main(String[] args) {\n        // Solution for: ${title}\n    }\n}`,
-    hints: ["Will be unlocked in next draft update."],
-    explanationQuestions: [
-      "What is the time complexity of your solution and why?",
-      "Can you walk through your algorithm step-by-step?"
-    ],
-    active: true,
-  })),
+  // ── 10. Recursion & Backtracking (151–160) ──
+  ...RECURSION_QUESTIONS_151_TO_160,
 
-  // ── 11. 2D Arrays (151–160) ──
-  {
-    id: 151,
-    title: "Create and print a 2D matrix",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q151-create-print-2d-matrix",
-    difficulty: "easy",
-    description: "Read a 2D matrix of size R×C from stdin and print it row by row, with elements separated by spaces.",
-    expectedBehavior: "Read R and C, then R×C integers. Print the matrix with each row on a new line and elements separated by a single space.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++) {\n            for (int j = 0; j < c; j++) {\n                matrix[i][j] = scanner.nextInt();\n            }\n        }\n        // Print the matrix row by row\n        \n    }\n}`,
-    hints: [
-      "Use a nested for-loop: outer for rows (i), inner for columns (j).",
-      "Use System.out.print() inside the inner loop and System.out.println() at the end of each row."
-    ],
-    active: true,
-    testCases: [
-      { input: "2 3\n1 2 3\n4 5 6", expectedOutput: "1 2 3\n4 5 6" },
-      { input: "3 3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "1 2 3\n4 5 6\n7 8 9" },
-      { input: "1 4\n10 20 30 40", expectedOutput: "10 20 30 40" }
-    ],
-    explanationQuestions: [
-      "How do row-major and column-major order differ in memory layout for 2D arrays?",
-      "What is the relationship between a 2D array and an array of arrays in Java?"
-    ]
-  },
-  {
-    id: 152,
-    title: "Find the sum of each row and column in a matrix",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q152-row-column-sum-matrix",
-    difficulty: "easy",
-    description: "Given a 2D matrix, compute and print the sum of each row and the sum of each column.",
-    expectedBehavior: "Read R and C, then the matrix. Print 'Row i: <sum>' for each row, then 'Col j: <sum>' for each column.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Print row sums then column sums\n        \n    }\n}`,
-    hints: [
-      "For row sum: iterate j over each row i.",
-      "For column sum: iterate i over each column j."
-    ],
-    active: true,
-    testCases: [
-      { input: "2 3\n1 2 3\n4 5 6", expectedOutput: "Row 0: 6\nRow 1: 15\nCol 0: 5\nCol 1: 7\nCol 2: 9" },
-      { input: "3 3\n1 0 0\n0 1 0\n0 0 1", expectedOutput: "Row 0: 1\nRow 1: 1\nRow 2: 1\nCol 0: 1\nCol 1: 1\nCol 2: 1" }
-    ],
-    explanationQuestions: [
-      "How do you accumulate a row sum versus a column sum differently using nested loops?",
-      "What is the time complexity of computing all row and column sums?"
-    ]
-  },
-  {
-    id: 153,
-    title: "Transpose a matrix",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q153-transpose-matrix",
-    difficulty: "easy",
-    description: "Compute the transpose of a given N×N square matrix (swap rows with columns).",
-    expectedBehavior: "Read N, then an N×N matrix. Print the transposed matrix row by row, elements space-separated.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Transpose and print\n        \n    }\n}`,
-    hints: [
-      "Swap matrix[i][j] with matrix[j][i] for all i < j (in-place for square matrices).",
-      "Or create a new matrix T where T[j][i] = matrix[i][j]."
-    ],
-    active: true,
-    testCases: [
-      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "1 4 7\n2 5 8\n3 6 9" },
-      { input: "2\n1 2\n3 4", expectedOutput: "1 3\n2 4" },
-      { input: "1\n5", expectedOutput: "5" }
-    ],
-    explanationQuestions: [
-      "How do you transpose a non-square (R×C) matrix? What dimensions does the result have?",
-      "Can you transpose a square matrix in-place without extra memory? How?"
-    ]
-  },
-  {
-    id: 154,
-    title: "Search for an element in a matrix",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q154-search-element-matrix",
-    difficulty: "easy",
-    description: "Search for a target value in an R×C matrix and print its position, or 'Not found' if absent.",
-    expectedBehavior: "Read R, C, then R×C integers, then target. Print 'Found at (row, col)' (0-indexed) or 'Not found'.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        int target = scanner.nextInt();\n        \n        // Search and print result\n        \n    }\n}`,
-    hints: [
-      "Use nested loops. When you find the target, print the indices and stop.",
-      "If the matrix is sorted row-wise and column-wise, you can use the Staircase Search (O(R+C))."
-    ],
-    active: true,
-    testCases: [
-      { input: "3 3\n1 2 3\n4 5 6\n7 8 9\n5", expectedOutput: "Found at (1, 1)" },
-      { input: "2 2\n10 20\n30 40\n99", expectedOutput: "Not found" },
-      { input: "2 3\n1 2 3\n4 5 6\n1", expectedOutput: "Found at (0, 0)" }
-    ],
-    explanationQuestions: [
-      "How do you perform an efficient O(R+C) search on a row-sorted and column-sorted matrix?",
-      "What is the worst-case time complexity of a brute-force linear search through a matrix?"
-    ]
-  },
-  {
-    id: 155,
-    title: "Find the diagonal sum of a matrix",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q155-diagonal-sum-matrix",
-    difficulty: "easy",
-    description: "Compute the sum of both the primary diagonal (top-left to bottom-right) and the secondary diagonal (top-right to bottom-left) of an N×N matrix.",
-    expectedBehavior: "Read N then an N×N matrix. Print 'Primary: <sum>' and 'Secondary: <sum>'.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Compute and print primary and secondary diagonal sums\n        \n    }\n}`,
-    hints: [
-      "Primary diagonal: matrix[i][i] for i from 0 to n-1.",
-      "Secondary diagonal: matrix[i][n-1-i] for i from 0 to n-1."
-    ],
-    active: true,
-    testCases: [
-      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "Primary: 15\nSecondary: 15" },
-      { input: "2\n1 2\n3 4", expectedOutput: "Primary: 5\nSecondary: 5" },
-      { input: "3\n1 0 0\n0 2 0\n0 0 3", expectedOutput: "Primary: 6\nSecondary: 2" }
-    ],
-    explanationQuestions: [
-      "How does the index formula differ between the primary and secondary diagonal?",
-      "If n is odd, which element is shared by both diagonals? How do you avoid double-counting?"
-    ]
-  },
-  {
-    id: 156,
-    title: "Print a matrix in spiral order",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q156-spiral-order-matrix",
-    difficulty: "medium",
-    description: "Print all elements of an R×C matrix in clockwise spiral order (outer ring first, then inner).",
-    expectedBehavior: "Read R, C, then the matrix. Print all elements space-separated in clockwise spiral order.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Print in spiral order\n        int top = 0, bottom = r - 1, left = 0, right = c - 1;\n        StringBuilder sb = new StringBuilder();\n        while (top <= bottom && left <= right) {\n            // Fill in the spiral logic here\n        }\n        System.out.println(sb.toString().trim());\n    }\n}`,
-    hints: [
-      "Maintain four boundaries: top, bottom, left, right. Peel them inward layer by layer.",
-      "Order of traversal per layer: left→right (top row), top→bottom (right col), right→left (bottom row), bottom→top (left col)."
-    ],
-    active: true,
-    testCases: [
-      { input: "3 3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "1 2 3 6 9 8 7 4 5" },
-      { input: "2 4\n1 2 3 4\n5 6 7 8", expectedOutput: "1 2 3 4 8 7 6 5" },
-      { input: "1 5\n1 2 3 4 5", expectedOutput: "1 2 3 4 5" }
-    ],
-    explanationQuestions: [
-      "How do the four boundary pointers (top, bottom, left, right) help in simulating spiral traversal?",
-      "What edge cases must you handle when the matrix has only one row or one column remaining?"
-    ]
-  },
-  {
-    id: 157,
-    title: "Rotate a matrix 90 degrees clockwise",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q157-rotate-matrix-90",
-    difficulty: "medium",
-    description: "Rotate an N×N square matrix 90 degrees clockwise in-place.",
-    expectedBehavior: "Read N then an N×N matrix. Print the rotated matrix.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Step 1: Transpose the matrix\n        // Step 2: Reverse each row\n        \n        // Print result\n        for (int i = 0; i < n; i++) {\n            StringBuilder sb = new StringBuilder();\n            for (int j = 0; j < n; j++) {\n                if (j > 0) sb.append(\" \");\n                sb.append(matrix[i][j]);\n            }\n            System.out.println(sb.toString());\n        }\n    }\n}`,
-    hints: [
-      "Classic two-step: (1) Transpose the matrix in-place, (2) Reverse each row.",
-      "For counter-clockwise: (1) Transpose, (2) Reverse each column."
-    ],
-    active: true,
-    testCases: [
-      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "7 4 1\n8 5 2\n9 6 3" },
-      { input: "2\n1 2\n3 4", expectedOutput: "3 1\n4 2" },
-      { input: "1\n7", expectedOutput: "7" }
-    ],
-    explanationQuestions: [
-      "Why does transpose + row-reverse produce a 90-degree clockwise rotation?",
-      "How would you rotate the matrix 180 degrees or 270 degrees using the same technique?"
-    ]
-  },
-  {
-    id: 158,
-    title: "Find the maximum element in each row",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q158-max-element-each-row",
-    difficulty: "easy",
-    description: "For each row in an R×C matrix, find and print the maximum element.",
-    expectedBehavior: "Read R and C, then R×C integers. Print the maximum element of each row, one per line.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] matrix = new int[r][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < c; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Find max in each row and print it\n        \n    }\n}`,
-    hints: [
-      "For each row i, initialize rowMax = matrix[i][0], then compare with remaining columns."
-    ],
-    active: true,
-    testCases: [
-      { input: "3 4\n1 8 3 2\n5 2 9 1\n4 6 0 7", expectedOutput: "8\n9\n7" },
-      { input: "2 2\n-1 -5\n-3 -2", expectedOutput: "-1\n-2" },
-      { input: "1 3\n10 20 15", expectedOutput: "20" }
-    ],
-    explanationQuestions: [
-      "How would you find the minimum element of each column instead of each row?",
-      "Can you do this using Java Streams? What would that look like?"
-    ]
-  },
-  {
-    id: 159,
-    title: "Check if a matrix is symmetric",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q159-check-symmetric-matrix",
-    difficulty: "easy",
-    description: "A square matrix is symmetric if it equals its own transpose (matrix[i][j] == matrix[j][i] for all i, j). Check if the given N×N matrix is symmetric.",
-    expectedBehavior: "Read N then an N×N matrix. Print 'Symmetric' if it equals its transpose, otherwise 'Not Symmetric'.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int n = scanner.nextInt();\n        int[][] matrix = new int[n][n];\n        for (int i = 0; i < n; i++)\n            for (int j = 0; j < n; j++)\n                matrix[i][j] = scanner.nextInt();\n        \n        // Check symmetry and print result\n        \n    }\n}`,
-    hints: [
-      "Check if matrix[i][j] == matrix[j][i] for all i and j where i != j.",
-      "You only need to check the upper triangle (j > i) against the lower triangle."
-    ],
-    active: true,
-    testCases: [
-      { input: "3\n1 2 3\n2 4 5\n3 5 6", expectedOutput: "Symmetric" },
-      { input: "3\n1 2 3\n4 5 6\n7 8 9", expectedOutput: "Not Symmetric" },
-      { input: "2\n1 0\n0 1", expectedOutput: "Symmetric" }
-    ],
-    explanationQuestions: [
-      "What is the mathematical definition of a symmetric matrix and where is it used (e.g., in graph adjacency matrices)?",
-      "Why do you only need to check the upper-triangular portion of the matrix for symmetry?"
-    ]
-  },
-  {
-    id: 160,
-    title: "Multiply two matrices",
-    category: "2d_arrays",
-    categoryIndex: 11,
-    categoryName: "11. 2D Arrays (151–160)",
-    slug: "java-q160-multiply-two-matrices",
-    difficulty: "medium",
-    description: "Multiply two matrices A (R×K) and B (K×C) and print the resulting R×C matrix.",
-    expectedBehavior: "Read R, K, C. Then read matrix A (R×K) and matrix B (K×C). Print the product matrix, elements space-separated per row.",
-    starterCode: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner scanner = new Scanner(System.in);\n        int r = scanner.nextInt();\n        int k = scanner.nextInt();\n        int c = scanner.nextInt();\n        int[][] a = new int[r][k];\n        int[][] b = new int[k][c];\n        for (int i = 0; i < r; i++)\n            for (int j = 0; j < k; j++)\n                a[i][j] = scanner.nextInt();\n        for (int i = 0; i < k; i++)\n            for (int j = 0; j < c; j++)\n                b[i][j] = scanner.nextInt();\n        \n        int[][] result = new int[r][c];\n        // Compute result[i][j] = sum of a[i][p] * b[p][j] for p in 0..k-1\n        \n        // Print result\n        for (int i = 0; i < r; i++) {\n            StringBuilder sb = new StringBuilder();\n            for (int j = 0; j < c; j++) {\n                if (j > 0) sb.append(\" \");\n                sb.append(result[i][j]);\n            }\n            System.out.println(sb.toString());\n        }\n    }\n}`,
-    hints: [
-      "Use three nested loops: i (rows of A), j (cols of B), p (shared dimension K). result[i][j] += a[i][p] * b[p][j].",
-      "The resulting matrix has dimensions R×C."
-    ],
-    active: true,
-    testCases: [
-      { input: "2 3 2\n1 2 3\n4 5 6\n7 8\n9 10\n11 12", expectedOutput: "58 64\n139 154" },
-      { input: "2 2 2\n1 0\n0 1\n5 6\n7 8", expectedOutput: "5 6\n7 8" },
-      { input: "1 2 1\n3 4\n2\n1", expectedOutput: "10" }
-    ],
-    explanationQuestions: [
-      "What is the time complexity of the standard O(R×K×C) matrix multiplication? Are there faster algorithms?",
-      "What condition must be satisfied for two matrices to be multipliable (dimensions compatibility)?"
-    ]
-  },
+  // ── 11. Dynamic Programming (161–170) ──
+  ...DP_QUESTIONS_161_TO_170,
+
+  // ── 12. Advanced Problems (171–175) ──
+  ...ADVANCED_QUESTIONS_171_TO_175,
 ];
+
