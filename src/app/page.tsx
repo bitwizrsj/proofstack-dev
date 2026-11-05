@@ -81,7 +81,7 @@ export default async function Landing() {
             </div>
 
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-medium tracking-tighter leading-[1.05]">
-              Practice the engineering<br />
+              Practice the developer<br />
               <span className="text-amber-500">skills AI can&apos;t replace.</span>
             </h1>
 
