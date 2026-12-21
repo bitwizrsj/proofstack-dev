@@ -12,6 +12,7 @@ import {
   useActiveCode,
 } from "@codesandbox/sandpack-react";
 import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
+import { defaultEditorExtensions } from "@/components/editorExtensions";
 
 function CodeUpdater({ onChange, slug, language }: { onChange: (newCode: string) => void, slug?: string, language: string }) {
   const { code } = useActiveCode();
@@ -336,6 +337,7 @@ export default function InfosysWorkspace({ challenge }: { challenge: Challenge }
                   showTabs={false}
                   style={{ height: "100%", fontSize: "14px", fontFamily: "monospace" }}
                   initMode="immediate"
+                  extensions={defaultEditorExtensions}
                 />
               </SandpackLayout>
             </SandpackProvider>

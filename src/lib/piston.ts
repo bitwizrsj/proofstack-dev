@@ -10,17 +10,39 @@ export interface PistonResult {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Execution Strategy:
-//   - If JUDGE0_API_KEY is set → use Judge0 CE (production, public users)
-//   - Otherwise              → run locally via javac/java (dev only)
+// Execution Strategy (works on every user PC & server):
+//   1. Local toolchain (javac/java, python, gcc, node) if available on host
+//   2. RapidAPI Judge0 CE (if JUDGE0_API_KEY is configured)
+//   3. Custom Piston instance (if PISTON_URL is configured)
+//   4. Free public Judge0 CE (ce.judge0.com, no key required)
+//   5. Free public Wandbox API (wandbox.org, no key required)
+//   6. Legacy public Piston (emkc.org)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const JUDGE0_URL = "https://judge0-ce.p.rapidapi.com/submissions";
+const JUDGE0_PUBLIC_URL = "https://ce.judge0.com/submissions";
 const JUDGE0_API_KEY = process.env.JUDGE0_API_KEY || "";
 const JUDGE0_HOST = "judge0-ce.p.rapidapi.com";
+const PISTON_URL = process.env.PISTON_URL || "https://emkc.org/api/v2/piston/execute";
 const TIMEOUT_MS = 10_000;
+const REMOTE_TIMEOUT_MS = 15_000;
 
-// ─── Judge0 (production) ─────────────────────────────────────────────────────
+let cachedWandboxJavaCompiler: string | null = null;
+
+function toBase64(text: string): string {
+  return Buffer.from(text, "utf8").toString("base64");
+}
+
+function fromBase64(b64?: string | null): string {
+  if (!b64) return "";
+  try {
+    return Buffer.from(b64, "base64").toString("utf8");
+  } catch {
+    return b64;
+  }
+}
+
+// ─── Remote Execution Providers ──────────────────────────────────────────────
 
 async function publicPistonMultiExecute(
   language: string,
@@ -28,7 +50,7 @@ async function publicPistonMultiExecute(
   files: { name: string; content: string }[],
   stdin: string
 ): Promise<PistonResult> {
-  const res = await fetch("https://emkc.org/api/v2/piston/execute", {
+  const res = await fetch(PISTON_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -37,6 +59,7 @@ async function publicPistonMultiExecute(
       files,
       stdin: stdin || "",
     }),
+    signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
   });
 
   if (!res.ok) throw new Error(`Piston API error: ${res.status} ${res.statusText}`);
@@ -61,36 +84,120 @@ async function publicPistonExecute(
 async function judge0Execute(
   sourceCode: string,
   languageId: number,
-  stdin: string
+  stdin: string,
+  usePublicCe: boolean = false
 ): Promise<PistonResult> {
-  const res = await fetch(`${JUDGE0_URL}?base64_encoded=false&wait=true`, {
+  const baseUrl = usePublicCe ? JUDGE0_PUBLIC_URL : JUDGE0_URL;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (!usePublicCe) {
+    headers["X-RapidAPI-Key"] = JUDGE0_API_KEY;
+    headers["X-RapidAPI-Host"] = JUDGE0_HOST;
+  }
+
+  const res = await fetch(`${baseUrl}?base64_encoded=true&wait=true`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-RapidAPI-Key": JUDGE0_API_KEY,
-      "X-RapidAPI-Host": JUDGE0_HOST,
-    },
-    body: JSON.stringify({ source_code: sourceCode, language_id: languageId, stdin: stdin || "" }),
+    headers,
+    body: JSON.stringify({
+      source_code: toBase64(sourceCode),
+      language_id: languageId,
+      stdin: toBase64(stdin || ""),
+    }),
+    signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
   });
 
   if (!res.ok) throw new Error(`Judge0 API error: ${res.status} ${res.statusText}`);
 
   const data = await res.json();
-  // status 3=Accepted, 4=Wrong Answer → exit 0; everything else → exit 1
-  const code = (data.status?.id === 3 || data.status?.id === 4) ? 0 : 1;
+  // status 1 = In Queue, 2 = Processing -> treat as incomplete so next fallback runs
+  const statusId = data.status?.id;
+  if (statusId === 1 || statusId === 2) {
+    throw new Error("Judge0 execution timed out in queue");
+  }
+  // status 3 = Accepted, 4 = Wrong Answer -> program ran cleanly (exit 0)
+  const code = statusId === 3 || statusId === 4 ? 0 : 1;
+  const stdout = fromBase64(data.stdout);
+  const stderr =
+    fromBase64(data.stderr) ||
+    fromBase64(data.compile_output) ||
+    fromBase64(data.message) ||
+    (code !== 0 && data.status?.description ? `${data.status.description}` : "");
+
+  return { stdout, stderr, code };
+}
+
+async function getWandboxJavaCompiler(): Promise<string> {
+  if (cachedWandboxJavaCompiler) return cachedWandboxJavaCompiler;
+  try {
+    const res = await fetch("https://wandbox.org/api/list.json", {
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (res.ok) {
+      const list = (await res.json()) as { name: string; language: string }[];
+      const javaCompilers = list.filter((c) => c.language?.toLowerCase() === "java");
+      if (javaCompilers.length > 0) {
+        // Prefer latest openjdk-jdk release over head if available
+        const preferred =
+          javaCompilers.find((c) => c.name.startsWith("openjdk-jdk-")) || javaCompilers[0];
+        cachedWandboxJavaCompiler = preferred.name;
+        return cachedWandboxJavaCompiler;
+      }
+    }
+  } catch {
+    // fallback to common compiler name
+  }
+  return "openjdk-head";
+}
+
+async function wandboxJavaExecute(
+  files: { name: string; content: string }[],
+  stdin: string
+): Promise<PistonResult> {
+  const compiler = await getWandboxJavaCompiler();
+  const [primary, ...extra] = files;
+
+  // Wandbox saves the main file as prog.java; non-public class Main works cleanly,
+  // or if class is `public class Main` strip `public` on class declaration so javac accepts prog.java.
+  const mainContent = primary.content.replace(/\bpublic\s+class\s+/g, "class ");
+
+  const res = await fetch("https://wandbox.org/api/compile.json", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      compiler,
+      code: mainContent,
+      codes: extra.map((f) => ({
+        file: f.name,
+        code: f.content,
+      })),
+      stdin: stdin || "",
+    }),
+    signal: AbortSignal.timeout(REMOTE_TIMEOUT_MS),
+  });
+
+  if (!res.ok) throw new Error(`Wandbox API error: ${res.status} ${res.statusText}`);
+
+  const data = await res.json();
+  const statusNum = Number(data.status ?? (data.compiler_error ? 1 : 0));
+  const stdout = data.program_output ?? "";
+  const stderr =
+    data.compiler_error || data.compiler_message || data.program_error || "";
+
   return {
-    stdout: data.stdout ?? "",
-    stderr: data.stderr ?? data.compile_output ?? "",
-    code,
+    stdout,
+    stderr,
+    code: Number.isNaN(statusNum) ? (stderr ? 1 : 0) : statusNum,
   };
 }
 
-// ─── Local execution (dev only) ──────────────────────────────────────────────
+// ─── Local execution (host has toolchain installed) ──────────────────────────
 
 function runProcess(cmd: string, args: string[], cwd: string, stdin: string): Promise<PistonResult> {
   return new Promise((resolve) => {
-    const isWin = process.platform === "win32";
-    const child = spawn(cmd, args, { cwd, shell: isWin, windowsHide: true });
+    // Avoid shell: true so paths/arguments work identically across Windows/macOS/Linux
+    // and missing binaries reliably emit ENOENT (code: -1) to trigger cloud fallback.
+    const child = spawn(cmd, args, { cwd, shell: false, windowsHide: true });
     let stdout = "", stderr = "", timedOut = false;
 
     const timer = setTimeout(() => {
@@ -118,7 +225,7 @@ function runProcess(cmd: string, args: string[], cwd: string, stdin: string): Pr
     child.on("error", (err) => {
       clearTimeout(timer);
       const msg = (err as any).code === "ENOENT"
-        ? `'${cmd}' not found in PATH. Install Java/Python/GCC and ensure it is on PATH.`
+        ? `'${cmd}' not found in PATH.`
         : err.message;
       resolve({ stdout: "", stderr: msg, code: -1 });
     });
@@ -128,6 +235,7 @@ function runProcess(cmd: string, args: string[], cwd: string, stdin: string): Pr
 function parseJavaFiles(code: string): { files: { name: string; content: string }[]; mainClass: string } {
   const files: { name: string; content: string }[] = [];
   let mainClass = "Main";
+  let mainFileIndex = -1;
 
   try {
     const parsed = JSON.parse(code);
@@ -138,7 +246,8 @@ function parseJavaFiles(code: string): { files: { name: string; content: string 
           const content = typeof val === "string" ? val : (val as any)?.code || "";
           files.push({ name: cleanName, content });
           if (content.includes("public static void main")) {
-            const match = content.match(/public\s+class\s+(\w+)/);
+            mainFileIndex = files.length - 1;
+            const match = content.match(/(?:public\s+)?class\s+(\w+)/);
             if (match) mainClass = match[1];
           }
         }
@@ -147,9 +256,13 @@ function parseJavaFiles(code: string): { files: { name: string; content: string 
   } catch {}
 
   if (files.length === 0) {
-    const classMatch = code.match(/public\s+class\s+(\w+)/);
+    const classMatch = code.match(/(?:public\s+)?class\s+(\w+)/);
     mainClass = classMatch ? classMatch[1] : "Main";
     files.push({ name: `${mainClass}.java`, content: code });
+  } else if (mainFileIndex > 0) {
+    // Place entrypoint file first for remote multi-file runners
+    const [mainFile] = files.splice(mainFileIndex, 1);
+    files.unshift(mainFile);
   }
 
   return { files, mainClass };
@@ -169,8 +282,11 @@ async function localJava(code: string, stdin: string): Promise<PistonResult> {
     }
 
     const compile = await runProcess("javac", fileArgs, tmpDir, "");
+    if (compile.code === -1) return compile; // javac missing -> fallback to cloud
     if (compile.code !== 0) return { stdout: "", stderr: compile.stderr, code: 1 };
-    return runProcess("java", ["-cp", tmpDir, mainClass], tmpDir, stdin);
+
+    // Use "." as classpath because cwd is already tmpDir (avoids path issues with spaces)
+    return runProcess("java", ["-cp", ".", mainClass], tmpDir, stdin);
   } finally {
     fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -195,6 +311,7 @@ async function localC(code: string, stdin: string): Promise<PistonResult> {
     const outFile = path.join(tmpDir, process.platform === "win32" ? "main.exe" : "main");
     await fs.writeFile(srcFile, code, "utf8");
     const compile = await runProcess("gcc", [srcFile, "-o", outFile, "-lm"], tmpDir, "");
+    if (compile.code === -1) return compile;
     if (compile.code !== 0) return { stdout: "", stderr: compile.stderr, code: 1 };
     return runProcess(outFile, [], tmpDir, stdin);
   } finally {
@@ -205,26 +322,64 @@ async function localC(code: string, stdin: string): Promise<PistonResult> {
 // ─── Public API (called from submissions route) ───────────────────────────────
 
 export async function executeJavaCode(code: string, stdin: string = ""): Promise<PistonResult> {
+  // 1. Try local JDK first (fastest, works offline)
   try {
     const localRes = await localJava(code, stdin);
     if (localRes.code !== -1) {
       return localRes;
     }
-    const { files, mainClass } = parseJavaFiles(code);
-    if (JUDGE0_API_KEY && files.length === 1) {
-      return await judge0Execute(files[0].content, 62, stdin);
+  } catch {}
+
+  const { files } = parseJavaFiles(code);
+  const errors: string[] = [];
+
+  // 2. RapidAPI Judge0 (if configured)
+  if (JUDGE0_API_KEY && files.length === 1) {
+    try {
+      return await judge0Execute(files[0].content, 62, stdin, false);
+    } catch (err: any) {
+      errors.push(`Judge0 RapidAPI: ${err.message}`);
     }
-    return await publicPistonMultiExecute("java", "*", files, stdin);
-  } catch (error: any) {
-    return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
   }
+
+  // 3. Free public Judge0 CE (single-file Java, no API key required)
+  if (files.length === 1) {
+    try {
+      return await judge0Execute(files[0].content, 62, stdin, true);
+    } catch (err: any) {
+      errors.push(`Judge0 CE: ${err.message}`);
+    }
+  }
+
+  // 4. Free public Wandbox (supports single & multi-file Java, no API key required)
+  try {
+    return await wandboxJavaExecute(files, stdin);
+  } catch (err: any) {
+    errors.push(`Wandbox: ${err.message}`);
+  }
+
+  // 5. Piston (custom PISTON_URL or public emkc.org fallback)
+  try {
+    return await publicPistonMultiExecute("java", "*", files, stdin);
+  } catch (err: any) {
+    errors.push(`Piston: ${err.message}`);
+  }
+
+  return {
+    stdout: "",
+    stderr: `Java execution unavailable (${errors.join("; ")})`,
+    code: -1,
+  };
 }
 
 export async function executePythonCode(code: string, stdin: string = ""): Promise<PistonResult> {
   try {
     const localRes = await localPython(code, stdin);
     if (localRes.code !== -1) return localRes;
-    if (JUDGE0_API_KEY) return await judge0Execute(code, 71, stdin);
+    if (JUDGE0_API_KEY) return await judge0Execute(code, 71, stdin, false);
+    try {
+      return await judge0Execute(code, 71, stdin, true);
+    } catch {}
     return await publicPistonExecute("python", "*", "main.py", code, stdin);
   } catch (error: any) {
     return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
@@ -235,10 +390,52 @@ export async function executeCCode(code: string, stdin: string = ""): Promise<Pi
   try {
     const localRes = await localC(code, stdin);
     if (localRes.code !== -1) return localRes;
-    if (JUDGE0_API_KEY) return await judge0Execute(code, 50, stdin);
+    if (JUDGE0_API_KEY) return await judge0Execute(code, 50, stdin, false);
+    try {
+      return await judge0Execute(code, 50, stdin, true);
+    } catch {}
     return await publicPistonExecute("c", "*", "main.c", code, stdin);
   } catch (error: any) {
     return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
   }
 }
 
+function parseJsCode(code: string): string {
+  try {
+    const parsed = JSON.parse(code);
+    if (typeof parsed === "object" && parsed !== null) {
+      if (typeof parsed["main.js"] === "string") return parsed["main.js"];
+      if (typeof parsed["index.js"] === "string") return parsed["index.js"];
+      const firstVal = Object.values(parsed)[0];
+      if (typeof firstVal === "string") return firstVal;
+    }
+  } catch {}
+  return code;
+}
+
+async function localJavaScript(code: string, stdin: string): Promise<PistonResult> {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "ps-js-"));
+  try {
+    const cleanCode = parseJsCode(code);
+    const srcFile = path.join(tmpDir, "main.js");
+    await fs.writeFile(srcFile, cleanCode, "utf8");
+    return runProcess("node", [srcFile], tmpDir, stdin);
+  } finally {
+    fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export async function executeJavaScriptCode(code: string, stdin: string = ""): Promise<PistonResult> {
+  try {
+    const localRes = await localJavaScript(code, stdin);
+    if (localRes.code !== -1) return localRes;
+    const cleanCode = parseJsCode(code);
+    if (JUDGE0_API_KEY) return await judge0Execute(cleanCode, 63, stdin, false);
+    try {
+      return await judge0Execute(cleanCode, 63, stdin, true);
+    } catch {}
+    return await publicPistonExecute("javascript", "*", "main.js", cleanCode, stdin);
+  } catch (error: any) {
+    return { stdout: "", stderr: `Execution engine error: ${error.message}`, code: -1 };
+  }
+}

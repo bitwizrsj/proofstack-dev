@@ -92,17 +92,17 @@ export default async function Landing() {
 
             <div className="mt-10 flex flex-wrap items-center gap-3">
               <Link
-                href={session?.user ? "/challenges" : "/register"}
+                href={session?.user ? "/dashboard" : "/register"}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-sm btn-primary text-sm font-medium"
               >
-                {session?.user ? "Browse challenges" : "Start practicing — free"}
+                {session?.user ? "Go to Dashboard" : "Start practicing — free"}
                 <ArrowRight size={16} />
               </Link>
               <Link
-                href="/leaderboard"
+                href="/simulations"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-sm btn-ghost text-sm font-medium"
               >
-                See the leaderboard
+                Explore Company Projects
               </Link>
             </div>
 
@@ -434,10 +434,10 @@ export default async function Landing() {
             One challenge a day builds real skills.
           </p>
           <Link
-            href={session?.user ? "/challenges" : "/register"}
+            href={session?.user ? "/dashboard" : "/register"}
             className="inline-flex items-center gap-2 mt-10 px-8 py-3 rounded-sm btn-primary text-sm font-medium"
           >
-            {session?.user ? "Continue practicing" : "Start your first challenge"}{" "}
+            {session?.user ? "Go to Dashboard" : "Start practicing — free"}{" "}
             <ArrowRight size={16} />
           </Link>
         </div>

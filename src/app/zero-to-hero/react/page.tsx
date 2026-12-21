@@ -1,20 +1,35 @@
 import Link from "next/link";
-import { ArrowLeft, Play, Lock, CheckCircle2, BookOpen, Code, ChevronDown, Layout } from "lucide-react";
+import { ArrowLeft, Layout, Clock } from "lucide-react";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 import { ALL_REACT_QUESTIONS, REACT_CATEGORIES } from "@/data/zeroToHeroReact";
+import { getCourseById } from "@/lib/courses";
+import { hasUserUnlockedTrack } from "@/lib/payments";
+import { detectServerRegion } from "@/lib/region";
+import TrackSyllabusAccordion from "@/components/TrackSyllabusAccordion";
+import CoursePreparingNotice from "@/components/CoursePreparingNotice";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "React Zero to Hero Practice Track | code.gessions",
+  title: "React Zero to Hero Practice Roadmap | code.gessions",
   description: "Master React step-by-step from zero to hero.",
 };
 
 export default async function ReactZeroToHeroPage() {
   const session = await getServerSession(authOptions);
-  const passedSlugs = new Set<string>();
+  const course = getCourseById("react");
+  const status = course.status;
+  const isAdmin = session?.user?.role === "ADMIN";
 
+  if (status === "preparing" && !isAdmin) {
+    return <CoursePreparingNotice courseTitle="React Track" />;
+  }
+
+  const passedSlugs = new Set<string>();
   const validSlugs = new Set(ALL_REACT_QUESTIONS.map(q => q.slug));
+  let dbUserId: string | null = null;
 
   if (session?.user?.email) {
     const user = await prisma.user.findUnique({
@@ -27,6 +42,7 @@ export default async function ReactZeroToHeroPage() {
       }
     });
     if (user) {
+      dbUserId = user.id;
       user.evaluations.forEach(ev => {
         if (ev.challenge?.slug && validSlugs.has(ev.challenge.slug)) {
           passedSlugs.add(ev.challenge.slug);
@@ -35,49 +51,67 @@ export default async function ReactZeroToHeroPage() {
     }
   }
 
+  const isTrackUnlocked = await hasUserUnlockedTrack(dbUserId, session?.user?.role, "react");
+  const region = await detectServerRegion();
+
   const totalActive = ALL_REACT_QUESTIONS.filter(q => q.active).length;
   const passedCount = passedSlugs.size;
   const progressPercent = totalActive > 0 ? (passedCount / totalActive) * 100 : 0;
 
   return (
-    <div className="min-h-screen pb-24">
-      {/* HEADER */}
-      <section className="border-b border-theme surface py-12">
+    <div className="min-h-screen pb-24 bg-[#fafbfc] dark:bg-[#121212] text-slate-900 dark:text-zinc-100">
+      {status === "preparing" && isAdmin && (
+        <div className="bg-amber-500/10 border-b border-amber-500/20 px-6 py-2 text-center text-xs font-mono text-amber-700 dark:text-amber-300 flex items-center justify-center gap-2">
+          <Clock size={13} />
+          <span>Admin Preview Mode — React Track is currently set to Preparing.</span>
+          <Link href="/admin" className="underline font-semibold ml-1">
+            Manage in Admin
+          </Link>
+        </div>
+      )}
+      {/* ── HEADER ── */}
+      <section className="relative overflow-hidden pt-8 pb-10 border-b border-slate-200/80 dark:border-white/10">
         <div className="max-w-7xl mx-auto px-6">
           <Link
             href="/zero-to-hero"
-            className="inline-flex items-center gap-2 text-xs font-mono text-fg-subtle hover:text-fg mb-6 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white mb-6 transition-colors"
           >
             <ArrowLeft size={14} /> Back to Tracks
           </Link>
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 mb-3 rounded border border-sky-500/30 bg-sky-500/10 text-sky-500 font-mono text-xs uppercase tracking-wider">
+              <div className="inline-flex items-center gap-2 px-3 py-1 mb-3 rounded-full border border-sky-200 dark:border-sky-500/20 bg-sky-50 dark:bg-sky-950/30 text-sky-600 dark:text-sky-400 font-mono text-xs font-semibold">
                 <Layout size={12} />
                 <span>React Track</span>
                 <span>•</span>
-                <span className="font-bold">{totalActive} Questions Total</span>
+                <span>{totalActive} Questions Total</span>
               </div>
-              <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-fg">
+              <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
                 React <span className="text-sky-500">Zero to Hero</span> Practice Roadmap
               </h1>
-              <p className="mt-2 text-sm text-fg-muted max-w-2xl leading-relaxed">
+              <p className="mt-2 text-sm text-slate-600 dark:text-zinc-400 max-w-2xl leading-relaxed">
                 A structured practice roadmap. Solve foundational component design, hooks, context, state management, and performance optimization problems.
               </p>
             </div>
 
-            <div className="surface p-4 border border-theme rounded font-mono text-fg-muted text-xs space-y-2 min-w-[240px]">
-              <div className="flex justify-between">
-                <span>Your Progress:</span>
-                <span className="text-sky-500 font-bold">{passedCount} / {totalActive} Solved</span>
+            {/* Progress Card */}
+            <div className="bg-white dark:bg-[#1e1e1e] p-5 border border-slate-200/90 dark:border-white/10 rounded-xl shadow-xs text-xs space-y-2.5 min-w-[280px]">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 dark:text-zinc-400 font-medium">Your Progress:</span>
+                <span className="text-sky-600 dark:text-sky-400 font-bold font-mono">
+                  {passedCount} / {totalActive} Solved
+                </span>
               </div>
-              <div className="w-full surface-2 h-2 rounded-full overflow-hidden border border-theme">
-                <div className="bg-sky-500 h-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+              <div className="w-full bg-slate-100 dark:bg-white/10 h-2 rounded-full overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-sky-500 to-blue-400 h-full rounded-full transition-all duration-500"
+                  style={{ width: `${progressPercent}%` }}
+                />
               </div>
-              <p className="text-[10px] text-fg-subtle">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                 {passedCount === totalActive && totalActive > 0
-                  ? "Incredible! You've mastered all current challenges." 
+                  ? "🎉 Incredible! You've mastered all current challenges." 
                   : "Keep going! Master these to reach hero status."}
               </p>
             </div>
@@ -85,105 +119,22 @@ export default async function ReactZeroToHeroPage() {
         </div>
       </section>
 
-      {/* TRACK SYLLABUS GRID */}
-      <main className="max-w-7xl mx-auto px-6 pt-12 space-y-12">
-        {REACT_CATEGORIES.map((cat) => {
-          const categoryQuestions = ALL_REACT_QUESTIONS.filter(
-            (q) => q.categoryIndex === cat.id
-          );
-          const activeCount = categoryQuestions.filter((q) => q.active).length;
-
-          return (
-            <div
-              key={cat.id}
-              className="surface border border-theme rounded-lg overflow-hidden shadow-sm"
-            >
-              {/* Category Header */}
-              <div className="surface-2 px-6 py-4 border-b border-theme flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded bg-sky-500/10 border border-sky-500/30 flex items-center justify-center font-mono font-bold text-xs text-sky-500">
-                    {cat.id}
-                  </span>
-                  <div>
-                    <h2 className="text-lg font-display font-medium text-fg">{cat.title}</h2>
-                    <p className="text-xs text-fg-muted font-mono mt-0.5">{cat.description}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4 text-xs font-mono">
-                  <span className="text-fg-subtle">{activeCount} / {cat.count} Released</span>
-                </div>
-              </div>
-
-              {/* Questions List */}
-              <div className="divide-y border-theme-subtle">
-                {categoryQuestions.map((q, idx) => {
-                  const isPassed = passedSlugs.has(q.slug);
-                  
-                  return (
-                    <div 
-                      key={q.id}
-                      className={`px-6 py-4 flex items-center justify-between gap-4 hover:bg-sky-500/[0.04] transition-colors ${!q.active ? 'opacity-50 grayscale' : ''}`}
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="text-fg-subtle font-mono text-xs w-6 shrink-0">
-                          {(idx + 1).toString().padStart(2, '0')}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className={`font-medium truncate ${isPassed ? 'text-sky-500' : 'text-fg'}`}>
-                              {q.title}
-                            </h3>
-                            {isPassed && <CheckCircle2 size={14} className="text-sky-500 shrink-0" />}
-                            {!q.active && <Lock size={12} className="text-fg-subtle shrink-0" />}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
-                            <span className={`
-                              ${q.difficulty === 'easy' ? 'text-emerald-500' : ''}
-                              ${q.difficulty === 'medium' ? 'text-amber-500' : ''}
-                              ${q.difficulty === 'hard' ? 'text-rose-500' : ''}
-                            `}>
-                              {q.difficulty}
-                            </span>
-                            <span className="text-fg-subtle">•</span>
-                            <span className="text-fg-subtle flex items-center gap-1">
-                              <Code size={10} /> REACT
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0">
-                        {q.active ? (
-                          <Link
-                            href={`/challenges/${q.slug}`}
-                            className={`px-4 py-2 rounded flex items-center gap-2 text-xs font-mono font-bold transition-all ${
-                              isPassed 
-                                ? 'bg-sky-500/10 text-sky-500 hover:bg-sky-500/20' 
-                                : 'bg-sky-500 text-white hover:bg-sky-400'
-                            }`}
-                          >
-                            <Play size={12} className={isPassed ? "" : "fill-white"} />
-                            {isPassed ? 'Solve Again' : 'Solve'}
-                          </Link>
-                        ) : (
-                          <button disabled className="px-4 py-2 rounded surface-2 border border-theme text-fg-subtle text-xs font-mono font-bold cursor-not-allowed">
-                            Locked
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {categoryQuestions.length === 0 && (
-                  <div className="px-6 py-8 text-center text-fg-subtle font-mono text-xs">
-                    Questions for this category are being authored...
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
+      {/* ── TRACK SYLLABUS GRID ── */}
+      <main className="max-w-7xl mx-auto px-6 pt-10">
+        <TrackSyllabusAccordion
+          categories={REACT_CATEGORIES}
+          questions={ALL_REACT_QUESTIONS}
+          passedSlugs={Array.from(passedSlugs)}
+          accentColor="sky"
+          trackId="react"
+          courseTitle={course.title}
+          priceInr={course.priceInr}
+          priceUsd={course.priceUsd}
+          freeCategoryCount={course.freeCategoryCount}
+          isTrackUnlocked={isTrackUnlocked}
+          isAuthenticated={Boolean(session?.user)}
+          initialRegion={region}
+        />
       </main>
     </div>
   );

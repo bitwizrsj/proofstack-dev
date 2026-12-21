@@ -34,6 +34,7 @@ model User {
   evaluations           Evaluation[]
   reflections           Reflection[]
   drafts                Draft[]
+  trackPurchases        TrackPurchase[]
 }
 
 model Challenge {
@@ -138,4 +139,22 @@ model Draft {
   challenge   Challenge @relation(fields: [challengeId], references: [id])
 
   @@unique([userId, challengeId])
+}
+
+model TrackPurchase {
+  id              String   @id @default(uuid())
+  userId          String
+  trackId         String
+  provider        String
+  currency        String
+  amount          Int
+  status          String   @default("pending")
+  providerOrderId String   @unique
+  paymentId       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, trackId, status])
 }

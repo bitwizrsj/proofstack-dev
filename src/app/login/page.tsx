@@ -5,11 +5,13 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -46,15 +48,25 @@ export default function Login() {
             <label className="cat-tag block mb-2">Email</label>
             <input
               type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-black border border-white/10 px-3 py-2.5 rounded-sm font-mono text-sm focus:border-amber-500 outline-none transition-colors"
+              className="w-full bg-zinc-50 dark:bg-black border border-zinc-300 dark:border-white/10 text-zinc-900 dark:text-zinc-100 px-3 py-2.5 rounded-sm font-mono text-sm focus:border-amber-500 focus:bg-white dark:focus:bg-black outline-none transition-colors"
             />
           </div>
           <div>
             <label className="cat-tag block mb-2">Password</label>
-            <input
-              type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-black border border-white/10 px-3 py-2.5 rounded-sm font-mono text-sm focus:border-amber-500 outline-none transition-colors"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-zinc-50 dark:bg-black border border-zinc-300 dark:border-white/10 text-zinc-900 dark:text-zinc-100 pl-3 pr-10 py-2.5 rounded-sm font-mono text-sm focus:border-amber-500 focus:bg-white dark:focus:bg-black outline-none transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors focus:outline-none"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
           <button
             disabled={busy} type="submit"

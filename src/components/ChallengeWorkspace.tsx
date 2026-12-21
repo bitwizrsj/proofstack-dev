@@ -19,7 +19,10 @@ import {
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
 import { ALL_JAVA_EXAM_PREP_QUESTIONS } from "@/data/javaExamPrep";
+import { ALL_JAVASCRIPT_QUESTIONS } from "@/data/zeroToHeroJavaScript";
 import { MarkdownView } from "@/components/MarkdownView";
+import { CustomFileExplorer } from "@/components/CustomFileExplorer";
+import { defaultEditorExtensions } from "@/components/editorExtensions";
 
 function CodeUpdater({
   onChange,
@@ -39,7 +42,7 @@ function CodeUpdater({
     if (isMultiFile && onFilesChange) {
       const files: Record<string, string> = {};
       for (const path in sandpack.files) {
-        if (!sandpack.files[path].hidden && (path.endsWith(".java") || path.endsWith(".py"))) {
+        if (!sandpack.files[path].hidden && (path.endsWith(".java") || path.endsWith(".py") || path.endsWith(".js"))) {
           files[path.replace(/^\/+/, "")] = sandpack.files[path].code;
         }
       }
@@ -149,17 +152,19 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     router.push(path);
   };
 
-  const allQuestions = useMemo(() => [...ALL_JAVA_QUESTIONS, ...ALL_INFOSYS_QUESTIONS, ...ALL_JAVA_EXAM_PREP_QUESTIONS], []);
+  const allQuestions = useMemo(() => [...ALL_JAVA_QUESTIONS, ...ALL_JAVASCRIPT_QUESTIONS, ...ALL_INFOSYS_QUESTIONS, ...ALL_JAVA_EXAM_PREP_QUESTIONS], []);
   const isJavaTrack = useMemo(() => ALL_JAVA_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
+  const isJsTrack = useMemo(() => ALL_JAVASCRIPT_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
   const isInfosysTrack = useMemo(() => ALL_INFOSYS_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
   const isJavaExamPrepTrack = useMemo(() => ALL_JAVA_EXAM_PREP_QUESTIONS.some(q => q.slug === challenge.slug), [challenge.slug]);
 
   const trackQuestions = useMemo(() => {
     if (isJavaExamPrepTrack) return ALL_JAVA_EXAM_PREP_QUESTIONS;
     if (isJavaTrack) return ALL_JAVA_QUESTIONS;
+    if (isJsTrack) return ALL_JAVASCRIPT_QUESTIONS;
     if (isInfosysTrack) return ALL_INFOSYS_QUESTIONS;
     return allQuestions;
-  }, [isJavaExamPrepTrack, isJavaTrack, isInfosysTrack, allQuestions]);
+  }, [isJavaExamPrepTrack, isJavaTrack, isJsTrack, isInfosysTrack, allQuestions]);
 
   const currentTrackIndex = useMemo(() => trackQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, trackQuestions]);
   const currentIndex = useMemo(() => allQuestions.findIndex(q => q.slug === challenge.slug), [challenge.slug, allQuestions]);
@@ -172,7 +177,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
       const parsed = JSON.parse(challenge.starterCode);
       if (typeof parsed === "object" && parsed !== null) {
         const keys = Object.keys(parsed);
-        return keys.length > 1 || keys.some(k => k.includes(".java"));
+        return keys.length > 1 || keys.some(k => k.includes(".java") || k.includes(".js"));
       }
     } catch {}
     return false;
@@ -187,7 +192,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     }
     try {
       const parsed = JSON.parse(challenge.starterCode);
-      return parsed["Main.java"] || parsed["/Main.java"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
+      return parsed["Main.java"] || parsed["/Main.java"] || parsed["main.js"] || parsed["/main.js"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
     } catch {
       return challenge.starterCode;
     }
@@ -199,7 +204,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     codeRef.current = initialCode;
   }, [initialCode]);
 
-  const mainFileName = challenge.language === "python" ? "/Main.py" : "/Main.java";
+  const mainFileName = challenge.language === "python" ? "/Main.py" : (challenge.language === "javascript" || challenge.language === "js") ? "/main.js" : "/Main.java";
 
   const files = useMemo(() => {
     if (!isMultiFile) {
@@ -450,6 +455,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     : 0;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [conceptChecksOpen, setConceptChecksOpen] = useState(true);
   const [sidebarFilter, setSidebarFilter] = useState<"all" | "completed" | "pending">("all");
   const [sidebarSearch, setSidebarSearch] = useState("");
   const activeQuestionRef = useRef<HTMLButtonElement | null>(null);
@@ -484,8 +490,11 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
 
     const steps = [
       "[SYSTEM] Preparing execution environment...",
-      "[SYSTEM] Code compiled successfully.",
-      ...(isInfosysTrack ? [] : ["[SYSTEM] Evaluating your solution with AI..."]),
+      action === "run"
+        ? "[SYSTEM] Compiling & running sample test cases..."
+        : isInfosysTrack
+        ? "[SYSTEM] Compiling & running all test cases..."
+        : "[SYSTEM] Compiling, testing, and evaluating your solution...",
     ];
 
     for (let i = 0; i < steps.length; i++) {
@@ -567,8 +576,17 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
 
       if (action === "run") {
         lastRunHashRef.current = currentHash;
-        toast.info("Run complete. Check the test cases below.");
-        setLogs(prev => [...prev, "[SYSTEM] Run complete."]);
+        const hasCompileOrRuntimeError = result.testResults?.some((t: any) => Boolean(t.stderr));
+        if (hasCompileOrRuntimeError) {
+          toast.error("Compilation or runtime error. Check Output / Test Cases.");
+          setLogs(prev => [...prev, "[ERROR] Execution failed.", "[SYSTEM] Process finished with exit code 1."]);
+        } else if (result.passed) {
+          toast.success("All sample test cases passed!");
+          setLogs(prev => [...prev, "[SYSTEM] Run complete — all sample cases passed."]);
+        } else {
+          toast.warning("Some sample test cases failed. Check Test Cases below.");
+          setLogs(prev => [...prev, "[ERROR] Output did not match expected.", "[SYSTEM] Process finished with exit code 1."]);
+        }
       } else if (result.passed) {
         lastRunHashRef.current = null;
         toast.success("Challenge Solved! All tests passed.");
@@ -675,6 +693,28 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           >
             {isLight ? <Moon size={15} /> : <Sun size={15} />}
           </button>
+
+          {explanationQuestions.length > 0 && (
+            <button
+              onClick={() => setConceptChecksOpen((prev) => !prev)}
+              className={`h-7 px-2.5 rounded flex items-center gap-1.5 text-xs font-mono font-bold transition-colors ${
+                conceptChecksOpen
+                  ? isLight
+                    ? "bg-amber-100 text-amber-800 border border-amber-300"
+                    : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                  : isLight
+                  ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]"
+                  : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+              }`}
+              title={conceptChecksOpen ? "Minimize Concept Checks" : "Open Concept Checks"}
+            >
+              <HelpCircle size={13} />
+              <span>Concepts</span>
+              <span className="text-[10px] px-1 bg-zinc-500/20 rounded-full font-mono">
+                {Object.values(explanationAnswers).filter(Boolean).length}/{explanationQuestions.length}
+              </span>
+            </button>
+          )}
 
           <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-mono border ${diffClasses[challenge.difficulty] || ""}`}>
             {challenge.difficulty}
@@ -1103,17 +1143,10 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                     <div className={`flex-1 relative ${isLight ? "bg-white" : "bg-[#1e1e1e]"}`}>
                       <SandpackLayout style={{ height: "100%", background: "transparent", border: "none" }}>
                         {showExplorer && (
-                          <div className={`w-48 border-r h-full overflow-hidden hidden sm:flex flex-col ${
-                            isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#151515]"
+                          <div className={`w-52 border-r h-full overflow-hidden hidden sm:flex flex-col shrink-0 ${
+                            isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#181818]"
                           }`}>
-                            <div className={`h-10 flex items-center text-xs font-mono uppercase px-4 tracking-wider font-semibold border-b flex-shrink-0 ${
-                              isLight ? "bg-[#F0F2F5] text-[#64748B] border-[#E2E8F0]" : "bg-[#252526] text-[#a1a1aa] border-[#333333]"
-                            }`}>
-                              Explorer
-                            </div>
-                            <div className="flex-1 overflow-y-auto">
-                              <SandpackFileExplorer autoHiddenFiles={true} />
-                            </div>
+                            <CustomFileExplorer isLight={isLight} projectTitle="src/main/java" />
                           </div>
                         )}
                         <div className="flex-1 h-full min-w-0 flex flex-col">
@@ -1154,6 +1187,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                               showTabs={false}
                               style={{ height: "100%" }}
                               initMode="immediate"
+                              extensions={defaultEditorExtensions}
                             />
                           </div>
                         </div>
@@ -1374,7 +1408,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           </Panel>
 
           {/* ═══ RIGHT PANEL (CONCEPT CHECKS) ═══ */}
-          {explanationQuestions.length > 0 && (
+          {explanationQuestions.length > 0 && conceptChecksOpen && (
             <>
               <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${
                 isLight ? "bg-[#E2E8F0] border-[#CBD5E1] hover:bg-amber-500/50" : "bg-[#1e1e1e] border-[#333333] hover:bg-amber-500/50"
@@ -1382,12 +1416,28 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               <Panel defaultSize={20} minSize={15} className={`flex flex-col min-h-0 transition-colors ${
                 isLight ? "bg-white text-[#1F2937] border-l border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
               }`}>
-                <div className={`h-[36px] border-b flex items-center px-4 flex-shrink-0 ${
+                <div className={`h-[36px] border-b flex items-center justify-between px-3 flex-shrink-0 ${
                   isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
                 }`}>
-                  <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
-                    isLight ? "text-[#1F2937]" : "text-white"
-                  }`}>Concept Checks</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
+                      isLight ? "text-[#1F2937]" : "text-white"
+                    }`}>Concept Checks</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                      isLight ? "bg-amber-100 text-amber-800" : "bg-amber-500/20 text-amber-400"
+                    }`}>
+                      {Object.values(explanationAnswers).filter(Boolean).length}/{explanationQuestions.length}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setConceptChecksOpen(false)}
+                    title="Minimize Concept Checks"
+                    className={`p-1 rounded transition-colors ${
+                      isLight ? "text-[#64748B] hover:text-[#1F2937] hover:bg-[#E2E8F0]" : "text-[#a1a1aa] hover:text-white hover:bg-[#333333]"
+                    }`}
+                  >
+                    <ChevronRight size={15} />
+                  </button>
                 </div>
                 <div className="p-4 overflow-y-auto space-y-5 flex-1">
                   <p className={`text-[10px] font-mono mb-2 ${isLight ? "text-[#64748B]" : "text-zinc-400"}`}>
@@ -1431,6 +1481,50 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
             </>
           )}
         </PanelGroup>
+
+        {/* Collapsed Concept Checks Strip */}
+        {explanationQuestions.length > 0 && !conceptChecksOpen && (
+          <aside
+            onClick={() => setConceptChecksOpen(true)}
+            title="Expand Concept Checks"
+            className={`w-9 border-l flex flex-col items-center justify-between py-3 cursor-pointer select-none transition-colors shrink-0 z-10 ${
+              isLight
+                ? "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]"
+                : "bg-[#1e1e1e] hover:bg-[#252526] border-[#333333]"
+            }`}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConceptChecksOpen(true);
+                }}
+                className={`p-1 rounded transition-colors ${
+                  isLight ? "text-amber-700 bg-amber-50 hover:bg-amber-100" : "text-amber-400 bg-amber-500/10 hover:bg-amber-500/20"
+                }`}
+                title="Expand Concept Checks"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className={`text-[9px] font-mono px-1 rounded ${
+                isLight ? "bg-[#F1F5F9] text-[#475569]" : "bg-zinc-800 text-zinc-300"
+              }`}>
+                {Object.values(explanationAnswers).filter(Boolean).length}/{explanationQuestions.length}
+              </span>
+              <span
+                className={`text-[10px] font-mono font-bold tracking-wider uppercase mt-6 select-none ${
+                  isLight ? "text-[#64748B]" : "text-[#71717a]"
+                }`}
+                style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
+              >
+                Concept Checks
+              </span>
+            </div>
+            <div className={`p-1 rounded ${isLight ? "text-[#94A3B8]" : "text-zinc-600"}`}>
+              <HelpCircle size={14} />
+            </div>
+          </aside>
+        )}
 
       </div>
     </div>

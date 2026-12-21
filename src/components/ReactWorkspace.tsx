@@ -41,6 +41,7 @@ import {
 } from "@codesandbox/sandpack-react";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
 import SandpackTestConsole from "@/components/SandpackTestConsole";
+import { defaultEditorExtensions } from "@/components/editorExtensions";
 
 function computeSimpleDiff(original: string, current: string) {
   const origLines = (original || "").split("\n");
@@ -947,7 +948,12 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
                         </div>
                       </div>
                       <div className="flex-1 min-h-0 relative">
-                        <SandpackCodeEditor showLineNumbers showTabs={false} style={{ height: "100%" }} />
+                        <SandpackCodeEditor
+                          showLineNumbers
+                          showTabs={false}
+                          style={{ height: "100%" }}
+                          extensions={defaultEditorExtensions}
+                        />
                       </div>
                     </div>
                   </SandpackLayout>

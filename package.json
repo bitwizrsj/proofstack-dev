@@ -14,6 +14,7 @@
     "@google/generative-ai": "^0.24.1",
     "@prisma/adapter-better-sqlite3": "^7.8.0",
     "@prisma/client": "^7.8.0",
+    "@replit/codemirror-indentation-markers": "^6.5.3",
     "@types/jsonwebtoken": "^9.0.10",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",

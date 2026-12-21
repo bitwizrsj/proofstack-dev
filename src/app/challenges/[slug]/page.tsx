@@ -9,6 +9,9 @@ import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
 import { ALL_INFOSYS_QUESTIONS } from "@/data/zeroToHeroInfosys";
 import { ALL_JAVA_EXAM_PREP_QUESTIONS } from "@/data/javaExamPrep";
+import { ALL_JAVASCRIPT_QUESTIONS } from "@/data/zeroToHeroJavaScript";
+import { getCourseStatus } from "@/lib/courses";
+import { isQuestionUnlockedForUser } from "@/lib/payments";
 
 export default async function ChallengeDetailPage({
   params,
@@ -30,6 +33,42 @@ export default async function ChallengeDetailPage({
   const javaQ = ALL_JAVA_QUESTIONS.find((q) => q.slug === slug);
   const reactQ = ALL_REACT_QUESTIONS.find((q) => q.slug === slug);
   const javaExamQ = ALL_JAVA_EXAM_PREP_QUESTIONS.find((q) => q.slug === slug);
+  const jsQ = ALL_JAVASCRIPT_QUESTIONS.find((q) => q.slug === slug);
+
+  const isAdmin = session.user.role === "ADMIN";
+  if (!isAdmin) {
+    if (
+      (jsQ && getCourseStatus("javascript") === "preparing") ||
+      (reactQ && getCourseStatus("react") === "preparing") ||
+      (javaQ && getCourseStatus("java") === "preparing")
+    ) {
+      redirect("/zero-to-hero");
+    }
+
+    const trackTarget = javaQ
+      ? { trackId: "java" as const, catIdx: javaQ.categoryIndex }
+      : jsQ
+      ? { trackId: "javascript" as const, catIdx: jsQ.categoryIndex }
+      : reactQ
+      ? { trackId: "react" as const, catIdx: reactQ.categoryIndex }
+      : null;
+
+    if (trackTarget && session.user.email) {
+      const dbUser = await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { id: true, role: true },
+      });
+      const unlocked = await isQuestionUnlockedForUser(
+        dbUser?.id,
+        dbUser?.role ?? session.user.role,
+        trackTarget.trackId,
+        trackTarget.catIdx
+      );
+      if (!unlocked) {
+        redirect(`/zero-to-hero/${trackTarget.trackId}?unlock=1`);
+      }
+    }
+  }
 
   if (challenge && javaExamQ) {
     if (challenge.starterCode !== javaExamQ.starterCode || challenge.description !== javaExamQ.description || challenge.title !== javaExamQ.title) {
@@ -52,6 +91,19 @@ export default async function ChallengeDetailPage({
           starterCode: freshStarter,
           description: javaQ.description,
           expectedBehavior: javaQ.expectedBehavior,
+        },
+      });
+    }
+  } else if (challenge && jsQ) {
+    const freshStarter = JSON.stringify({ "main.js": jsQ.starterCode });
+    if (challenge.starterCode !== freshStarter || challenge.title !== jsQ.title) {
+      challenge = await prisma.challenge.update({
+        where: { id: challenge.id },
+        data: {
+          title: jsQ.title,
+          starterCode: freshStarter,
+          description: jsQ.description,
+          expectedBehavior: jsQ.expectedBehavior,
         },
       });
     }
@@ -108,6 +160,25 @@ export default async function ChallengeDetailPage({
           estimatedMinutes: 15,
         },
       });
+    } else if (jsQ) {
+      challenge = await prisma.challenge.create({
+        data: {
+          slug: jsQ.slug,
+          title: jsQ.title,
+          difficulty: jsQ.difficulty,
+          category: "frontend",
+          challengeType: "debug_fix",
+          language: "javascript",
+          description: jsQ.description,
+          expectedBehavior: jsQ.expectedBehavior,
+          starterCode: JSON.stringify({ "main.js": jsQ.starterCode }),
+          hints: JSON.stringify(jsQ.hints),
+          tags: JSON.stringify(["javascript", "zero-to-hero", jsQ.category]),
+          skillTags: JSON.stringify(["frontend", "debugging", "algorithm"]),
+          points: 100,
+          estimatedMinutes: 15,
+        },
+      });
     } else {
       const reactQ = ALL_REACT_QUESTIONS.find((q) => q.slug === slug);
       if (reactQ) {
@@ -159,7 +230,7 @@ export default async function ChallengeDetailPage({
     notFound();
   }
 
-  const isReact = challenge.tags?.includes("react") || challenge.language === "javascript" || challenge.language === "typescript";
+  const isReact = challenge.tags?.includes("react");
   const isInfosys = challenge.tags?.includes("infosys");
 
   if (isInfosys) {

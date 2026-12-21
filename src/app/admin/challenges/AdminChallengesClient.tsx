@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Plus, Edit2, Trash2, X, PlusCircle, ShieldAlert, Cpu, Code2, Loader2 } from "lucide-react";
+import { Plus, Edit2, Trash2, X, PlusCircle, ShieldAlert, Cpu, Code2, Loader2, ArrowLeft } from "lucide-react";
 
 interface Challenge {
   id: string;
@@ -204,6 +205,14 @@ export default function AdminChallengesClient() {
   return (
     <div className="min-h-[calc(100vh-65px)] max-w-7xl mx-auto px-6 py-12">
       {/* HEADER SECTION */}
+      <div className="mb-4">
+        <Link
+          href="/admin"
+          className="inline-flex items-center gap-1.5 text-xs font-mono text-fg-subtle hover:text-orange-500 transition-colors"
+        >
+          <ArrowLeft size={13} /> Back to Admin Control Center
+        </Link>
+      </div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex items-center gap-1.5 px-2 py-0.5 mb-2 bg-rose-500/10 border border-rose-500/25 rounded-sm w-fit">
