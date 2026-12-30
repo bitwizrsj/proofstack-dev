@@ -397,6 +397,21 @@ html:not(.dark) .cm-scroller {
   color: #1F2937 !important;
 }
 
+.dom-editor-fill .sp-wrapper,
+.dom-editor-fill .sp-layout,
+.dom-editor-fill .sp-stack,
+.dom-editor-fill .sp-code-editor,
+.dom-editor-fill .sp-cm,
+.dom-editor-fill .cm-editor,
+.dom-editor-fill .cm-scroller {
+  height: 100% !important;
+}
+
+.dom-editor-fill .cm-content,
+.dom-editor-fill .cm-gutters {
+  min-height: 100% !important;
+}
+
 html:not(.dark) .cm-gutters {
   background: #F8FAFC !important;
   color: #94A3B8 !important;

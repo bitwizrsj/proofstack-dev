@@ -3,8 +3,30 @@ import { buildQuestionsForCategory, QuestionData } from "./helpers";
 
 // ── CATEGORY 1: Basic Programming (IDs 1–20) ──
 const cat1: QuestionData[] = [
-  { title: "Print 'Hello, World!'", diff: "easy", desc: "Print 'Hello, World!' to the console.", expected: "Output 'Hello, World!'", inputStyle: "none", tests: [{ input: "", expectedOutput: "Hello, World!" }], hints: ["Use console.log()"] },
-  { title: "Swap Two Numbers Without Third Variable", diff: "easy", desc: "Given two space-separated integers a and b, swap them and print 'a = {b}, b = {a}'.", expected: "Output swapped values", inputStyle: "numbers", tests: [{ input: "5 10", expectedOutput: "a = 10, b = 5" }, { input: "100 -50", expectedOutput: "a = -50, b = 100" }] },
+  { title: "Print 'Hello, World!'", diff: "easy", desc: "Print 'Hello, World!' to the console using console.log().", expected: "Output 'Hello, World!'", inputStyle: "none", tests: [{ input: "", expectedOutput: "Hello, World!" }], hints: ["Use console.log('Hello, World!');"] },
+  {
+    title: "Print Variables and Plain Text",
+    diff: "easy",
+    desc: "Variables name and age are given in the editor. Practice printing plain text, printing a variable on its own, and printing variables combined with plain text on three lines.",
+    expected: "Line 1: Welcome to JavaScript! | Line 2: 20 | Line 3: Name: Alex, Age: 20",
+    inputStyle: "none",
+    customStarter: `// Problem: Print Variables and Plain Text\nlet name = "Alex";\nlet age = 20;\n\n// TODO:\n// 1. Print plain text: Welcome to JavaScript!\n// 2. Print the variable age on its own\n// 3. Print variables and plain text together: Name: Alex, Age: 20\n\n`,
+    tests: [{ input: "", expectedOutput: "Welcome to JavaScript!\n20\nName: Alex, Age: 20" }],
+    hints: ["Use console.log('Welcome to JavaScript!') for plain text, console.log(age) for a variable, and template literals `Name: ${name}, Age: ${age}` (or +) to combine them."],
+  },
+  {
+    title: "Swap Two Numbers Without Third Variable",
+    diff: "easy",
+    desc: "Two variables a = 10 and b = 5 are already defined in the editor. Swap their values without creating a third variable, then print `a = ${a}, b = ${b}`.",
+    expected: "Swap a and b without a third variable and print `a = <new a>, b = <new b>`",
+    inputStyle: "none",
+    customStarter: `// Problem: Swap Two Numbers Without Third Variable\nlet a = 10;\nlet b = 5;\n\n// TODO: Swap the values of a and b without using a third variable\n// Then print them dynamically using a and b (e.g. console.log(\`a = \${a}, b = \${b}\`))\n\n`,
+    tests: [
+      { input: "10 5", expectedOutput: "a = 5, b = 10" },
+      { input: "100 -50", expectedOutput: "a = -50, b = 100", isHidden: true },
+    ],
+    hints: ["Try a = a + b; b = a - b; a = a - b; or destructuring [a, b] = [b, a]; then console.log(`a = ${a}, b = ${b}`);"],
+  },
   { title: "Check Even or Odd", diff: "easy", desc: "Given an integer n, print 'Even' if even, or 'Odd' if odd.", expected: "Output 'Even' or 'Odd'", inputStyle: "stdin", tests: [{ input: "4", expectedOutput: "Even" }, { input: "7", expectedOutput: "Odd" }, { input: "0", expectedOutput: "Even" }] },
   { title: "Find the Largest of Three Numbers", diff: "easy", desc: "Given three space-separated integers, output the maximum value.", expected: "Output the largest number", inputStyle: "numbers", tests: [{ input: "10 45 23", expectedOutput: "45" }, { input: "-5 -1 -10", expectedOutput: "-1" }] },
   { title: "Calculate Factorial of a Number", diff: "easy", desc: "Given non-negative integer n, output n!.", expected: "Output factorial integer", inputStyle: "stdin", tests: [{ input: "5", expectedOutput: "120" }, { input: "0", expectedOutput: "1" }, { input: "4", expectedOutput: "24" }] },
@@ -13,7 +35,6 @@ const cat1: QuestionData[] = [
   { title: "Celsius to Fahrenheit Converter", diff: "easy", desc: "Given Celsius C, print Fahrenheit (C * 9/5) + 32.", expected: "Output Fahrenheit value", inputStyle: "stdin", tests: [{ input: "0", expectedOutput: "32" }, { input: "100", expectedOutput: "212" }] },
   { title: "Area and Perimeter of a Rectangle", diff: "easy", desc: "Given length and width, output 'Area: {A}, Perimeter: {P}'.", expected: "Output Area and Perimeter", inputStyle: "numbers", tests: [{ input: "5 4", expectedOutput: "Area: 20, Perimeter: 18" }] },
   { title: "Check Leap Year", diff: "easy", desc: "Determine if year Y is a leap year. Output 'true' or 'false'.", expected: "Output 'true' or 'false'", inputStyle: "stdin", tests: [{ input: "2024", expectedOutput: "true" }, { input: "1900", expectedOutput: "false" }, { input: "2000", expectedOutput: "true" }] },
-  { title: "Multiply Without Multiplication Operator", diff: "medium", desc: "Given positive integers a and b, compute a * b using repeated addition.", expected: "Output product", inputStyle: "numbers", tests: [{ input: "4 5", expectedOutput: "20" }, { input: "7 0", expectedOutput: "0" }] },
   { title: "Quotient and Remainder", diff: "easy", desc: "Given dividend and divisor, output 'Quotient: {q}, Remainder: {r}'.", expected: "Output quotient and remainder", inputStyle: "numbers", tests: [{ input: "17 5", expectedOutput: "Quotient: 3, Remainder: 2" }] },
   { title: "Reverse an Integer Number", diff: "easy", desc: "Given integer n, print its digits reversed.", expected: "Output reversed integer", inputStyle: "stdin", tests: [{ input: "1234", expectedOutput: "4321" }, { input: "9870", expectedOutput: "789" }] },
   { title: "Check Armstrong Number", diff: "medium", desc: "Output 'true' if sum of each digit raised to power of digit count equals n.", expected: "Output 'true' or 'false'", inputStyle: "stdin", tests: [{ input: "153", expectedOutput: "true" }, { input: "123", expectedOutput: "false" }] },

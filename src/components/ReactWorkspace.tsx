@@ -42,6 +42,7 @@ import {
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
 import SandpackTestConsole from "@/components/SandpackTestConsole";
 import { defaultEditorExtensions } from "@/components/editorExtensions";
+import { ConceptCheckSkipModal } from "@/components/ConceptCheckSkipModal";
 
 function computeSimpleDiff(original: string, current: string) {
   const origLines = (original || "").split("\n");
@@ -328,6 +329,32 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
   };
 
   const [explanationAnswers, setExplanationAnswers] = useState<Record<number, string>>({});
+  const [conceptChecksOptional, setConceptChecksOptional] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("proofstack-concept-checks-optional") === "true";
+  });
+  const [skipModalOpen, setSkipModalOpen] = useState(false);
+  const [skipModalFromSubmit, setSkipModalFromSubmit] = useState(false);
+
+  const enableOptionalConceptChecks = () => {
+    setConceptChecksOptional(true);
+    try {
+      localStorage.setItem("proofstack-concept-checks-optional", "true");
+    } catch {}
+  };
+
+  const toggleOptionalConceptChecks = () => {
+    if (conceptChecksOptional) {
+      setConceptChecksOptional(false);
+      try {
+        localStorage.setItem("proofstack-concept-checks-optional", "false");
+      } catch {}
+      toast.success("Concept checks set to required");
+    } else {
+      setSkipModalFromSubmit(false);
+      setSkipModalOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -468,7 +495,20 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
   const hintsList = JSON.parse(challenge.hints || "[]") as string[];
   const tagsList = JSON.parse(challenge.tags || "[]") as string[];
 
-  const runDiagnostics = async (action: "run" | "submit") => {
+  const runDiagnostics = async (action: "run" | "submit", forceSkipConcepts = false) => {
+    const hasMissingConceptChecks =
+      explanationQuestions.length > 0 &&
+      explanationQuestions.some((_, i) => !(explanationAnswers[i] || "").trim());
+
+    if (action === "submit" && hasMissingConceptChecks && !conceptChecksOptional && !forceSkipConcepts) {
+      setSkipModalFromSubmit(true);
+      setSkipModalOpen(true);
+      return;
+    }
+
+    const shouldSkipConceptChecks =
+      hasMissingConceptChecks && (conceptChecksOptional || forceSkipConcepts);
+
     setBusy(true);
     setLogs([]);
     setEvalResult(null);
@@ -532,6 +572,7 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
             promptCount: aiMessages.filter((m) => m.role === "user").length,
             history: aiMessages,
           },
+          skipConceptChecks: shouldSkipConceptChecks,
         }),
       });
 
@@ -870,7 +911,7 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
                   <p className={`leading-relaxed text-[10px] ${isLight ? "text-[#475569]" : "text-[#a1a1aa]"}`}>{evalResult.feedback}</p>
                   <div className="flex gap-4 text-[10px] font-bold">
                     <span>Code Correctness: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.correctness}/10</span></span>
-                    {typeof evalResult.explanation === 'number' && <span>Explanation: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.explanation}/10</span></span>}
+                    {typeof evalResult.explanation === 'number' && !evalResult.conceptChecksSkipped && <span>Explanation: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.explanation}/10</span></span>}
                   </div>
                   <div className={`flex items-center justify-between pt-3 border-t mt-2 ${isLight ? "border-[#E2E8F0]" : "border-[#424242]/30"}`}>
                     {prevSlug ? (
@@ -1173,6 +1214,27 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
             </SandpackProvider>
           </Panel>
 
+          <ConceptCheckSkipModal
+            isOpen={skipModalOpen}
+            isLight={isLight}
+            fromSubmit={skipModalFromSubmit}
+            onClose={() => {
+              setSkipModalOpen(false);
+              if (skipModalFromSubmit) {
+                setRightSidebarOpen(true);
+                setRightTab("concepts");
+              }
+            }}
+            onConfirmOptional={() => {
+              enableOptionalConceptChecks();
+              setSkipModalOpen(false);
+              toast.success("Concept checks are now optional for all questions.");
+              if (skipModalFromSubmit) {
+                runDiagnostics("submit", true);
+              }
+            }}
+          />
+
           {/* ═══ RIGHT PANEL (Contextual: Concept Checks & AI Investigation) ═══ */}
           {rightSidebarOpen && (
             <>
@@ -1226,10 +1288,32 @@ export default function ReactWorkspace({ challenge }: { challenge: any }) {
                 {/* Tab Body: Concepts */}
                 {rightTab === "concepts" ? (
                   <div className="p-4 overflow-y-auto space-y-5 flex-1">
-                    <div className="space-y-1">
-                      <p className={`text-[11px] font-mono font-bold ${isLight ? "text-[#1F2937]" : "text-white"}`}>
-                        Technical Reasoning Check
-                      </p>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`text-[11px] font-mono font-bold ${isLight ? "text-[#1F2937]" : "text-white"}`}>
+                          Technical Reasoning Check
+                        </p>
+                        <button
+                          type="button"
+                          onClick={toggleOptionalConceptChecks}
+                          title={
+                            conceptChecksOptional
+                              ? "Concept checks are optional for all questions (click to make required)"
+                              : "Make concept checks optional for all questions"
+                          }
+                          className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold transition-colors shrink-0 ${
+                            conceptChecksOptional
+                              ? isLight
+                                ? "bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200/70"
+                                : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30"
+                              : isLight
+                                ? "bg-white text-[#475569] border border-[#CBD5E1] hover:bg-[#F1F5F9]"
+                                : "bg-[#1e1e1e] text-[#a1a1aa] border border-[#3f3f46] hover:text-white hover:border-[#52525b]"
+                          }`}
+                        >
+                          {conceptChecksOptional ? "Optional ✓" : "Make Optional"}
+                        </button>
+                      </div>
                       <p className={`text-[10px] font-mono ${isLight ? "text-[#64748B]" : "text-zinc-400"}`}>
                         Explain your architectural choices and how your component meets the criteria.
                       </p>

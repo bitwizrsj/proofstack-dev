@@ -35,7 +35,7 @@ const DEFAULT_COURSE_CONFIG: Record<
   { status: CourseStatus; priceInr: number; priceUsd: number; freeCategoryCount: number }
 > = {
   java: { status: "published", priceInr: 799, priceUsd: 15, freeCategoryCount: 1 },
-  javascript: { status: "preparing", priceInr: 799, priceUsd: 15, freeCategoryCount: 1 },
+  javascript: { status: "published", priceInr: 799, priceUsd: 15, freeCategoryCount: 1 },
   react: { status: "preparing", priceInr: 799, priceUsd: 15, freeCategoryCount: 1 },
 };
 

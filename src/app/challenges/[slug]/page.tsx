@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import ChallengeWorkspace from "@/components/ChallengeWorkspace";
 import ReactWorkspace from "@/components/ReactWorkspace";
+import DomWorkspace from "@/components/DomWorkspace";
 import InfosysWorkspace from "@/components/InfosysWorkspace";
 import { ALL_JAVA_QUESTIONS } from "@/data/zeroToHeroJava";
 import { ALL_REACT_QUESTIONS } from "@/data/zeroToHeroReact";
@@ -95,8 +96,18 @@ export default async function ChallengeDetailPage({
       });
     }
   } else if (challenge && jsQ) {
-    const freshStarter = JSON.stringify({ "main.js": jsQ.starterCode });
-    if (challenge.starterCode !== freshStarter || challenge.title !== jsQ.title) {
+    const freshStarter = jsQ.isDom
+      ? JSON.stringify({
+          "main.js": jsQ.starterCode,
+          "index.html": jsQ.htmlStarter || "<div id='output'></div>",
+        })
+      : JSON.stringify({ "main.js": jsQ.starterCode });
+    const freshTags = JSON.stringify(
+      jsQ.isDom
+        ? ["javascript", "dom", "zero-to-hero", jsQ.category]
+        : ["javascript", "zero-to-hero", jsQ.category]
+    );
+    if (challenge.starterCode !== freshStarter || challenge.title !== jsQ.title || challenge.tags !== freshTags) {
       challenge = await prisma.challenge.update({
         where: { id: challenge.id },
         data: {
@@ -104,6 +115,7 @@ export default async function ChallengeDetailPage({
           starterCode: freshStarter,
           description: jsQ.description,
           expectedBehavior: jsQ.expectedBehavior,
+          tags: freshTags,
         },
       });
     }
@@ -171,9 +183,18 @@ export default async function ChallengeDetailPage({
           language: "javascript",
           description: jsQ.description,
           expectedBehavior: jsQ.expectedBehavior,
-          starterCode: JSON.stringify({ "main.js": jsQ.starterCode }),
+          starterCode: jsQ.isDom
+            ? JSON.stringify({
+                "main.js": jsQ.starterCode,
+                "index.html": jsQ.htmlStarter || "<div id='output'></div>",
+              })
+            : JSON.stringify({ "main.js": jsQ.starterCode }),
           hints: JSON.stringify(jsQ.hints),
-          tags: JSON.stringify(["javascript", "zero-to-hero", jsQ.category]),
+          tags: JSON.stringify(
+            jsQ.isDom
+              ? ["javascript", "dom", "zero-to-hero", jsQ.category]
+              : ["javascript", "zero-to-hero", jsQ.category]
+          ),
           skillTags: JSON.stringify(["frontend", "debugging", "algorithm"]),
           points: 100,
           estimatedMinutes: 15,
@@ -231,6 +252,7 @@ export default async function ChallengeDetailPage({
   }
 
   const isReact = challenge.tags?.includes("react");
+  const isDom = Boolean(jsQ?.isDom) || challenge.tags?.includes('"dom"');
   const isInfosys = challenge.tags?.includes("infosys");
 
   if (isInfosys) {
@@ -257,6 +279,8 @@ export default async function ChallengeDetailPage({
 
   return isReact ? (
     <ReactWorkspace challenge={challenge} />
+  ) : isDom ? (
+    <DomWorkspace challenge={challenge} completedSlugs={completedSlugs} />
   ) : (
     <ChallengeWorkspace challenge={challenge} completedSlugs={completedSlugs} />
   );

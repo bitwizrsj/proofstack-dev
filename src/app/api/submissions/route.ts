@@ -40,13 +40,15 @@ export async function POST(req: Request) {
       action,
       cachedResult,
       isReact,
+      isDom,
       language,
       testSummary,
       changedFiles,
       aiInvestigation,
+      skipConceptChecks,
     } = await req.json();
 
-    if (!challengeId || !explanation) {
+    if (!challengeId || (!explanation && !skipConceptChecks)) {
       return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
     }
 
@@ -75,10 +77,10 @@ export async function POST(req: Request) {
     const trackMeta = javaQ
       ? { trackId: "java" as const, catIdx: javaQ.categoryIndex }
       : jsQ
-      ? { trackId: "javascript" as const, catIdx: jsQ.categoryIndex }
-      : reactQ
-      ? { trackId: "react" as const, catIdx: reactQ.categoryIndex }
-      : null;
+        ? { trackId: "javascript" as const, catIdx: jsQ.categoryIndex }
+        : reactQ
+          ? { trackId: "react" as const, catIdx: reactQ.categoryIndex }
+          : null;
 
     if (
       trackMeta &&
@@ -130,14 +132,18 @@ export async function POST(req: Request) {
       const hasExplanationQuestions = ((questionData as any)?.explanationQuestions?.length ?? 0) > 0;
       const activeTestCases = action === "run" ? testCases.filter((tc: any) => !tc.isHidden) : testCases;
 
-      // Execution (Local / Cloud fallback for Java/Python/C/JS, Client Test Runner for React)
-      if (isReact) {
+      const isClientRunner = Boolean(isReact || isDom);
+
+      // Execution (Local / Cloud fallback for Java/Python/C/JS, Client Test Runner for React/DOM)
+      if (isClientRunner) {
         if (testSummary && typeof testSummary.total === "number" && testSummary.total > 0) {
           isCodeCorrect = testSummary.fail === 0 && testSummary.pass > 0;
           finalCorrectness = isCodeCorrect ? 10 : Math.round((testSummary.pass / testSummary.total) * 10);
-          stdout = `Jest / RTL Unit Tests: ${testSummary.pass}/${testSummary.total} passed.`;
+          stdout = isDom
+            ? `DOM Browser Tests: ${testSummary.pass}/${testSummary.total} passed.`
+            : `Jest / RTL Unit Tests: ${testSummary.pass}/${testSummary.total} passed.`;
         } else {
-          stdout = "Client-side compilation and tests executed in Sandpack.";
+          stdout = "Client-side compilation and tests executed in sandbox.";
           isCodeCorrect = true;
           finalCorrectness = 10;
         }
@@ -180,24 +186,24 @@ export async function POST(req: Request) {
         isCodeCorrect = allPassed;
       }
 
-      if (!isReact) {
+      if (!isClientRunner) {
         stdout = activeTestCases.length > 0 ? combinedStdout.trim() : "";
       }
 
-      // Skip AI evaluation for Run-only or Infosys bypass — rely purely on test execution
-      if (action === "run" || isInfosysBypass) {
-        if (!isReact) {
+      // Skip AI evaluation for Run-only, Infosys bypass, or optional concept checks — rely purely on test execution
+      if (action === "run" || isInfosysBypass || skipConceptChecks) {
+        if (!isClientRunner) {
           finalCorrectness = activeTestCases.length > 0 ? (isCodeCorrect ? 10 : 0) : 10;
         }
-        explanationScore = 10;
+        explanationScore = skipConceptChecks ? 0 : 10;
         finalFeedback = isCodeCorrect
           ? "✅ All test cases passed!"
           : "❌ Some test cases failed. Check your output against the expected values.";
         strengths = "";
         improvements = "";
         skillsImproved = [];
-        model = "none";
-        passed = isCodeCorrect;
+        model = skipConceptChecks ? "optional-concepts" : "none";
+        passed = isClientRunner ? isCodeCorrect : finalCorrectness >= 7;
       } else if (!process.env.GEMINI_API_KEY) {
         // Fallback when AI evaluation key is not configured on this host
         if (!isReact) {
@@ -294,7 +300,7 @@ export async function POST(req: Request) {
         return NextResponse.json({
           passed: false,
           rejected: true,
-          feedback: explanationScore < 7 && explanation !== "Infosys track bypass"
+          feedback: !skipConceptChecks && explanationScore < 7 && explanation !== "Infosys track bypass"
             ? "⚠️ SUBMISSION REJECTED: Your explanation score is too low. You need at least a 7/10 to pass. Please improve your answers!"
             : "⚠️ SUBMISSION REJECTED: Your code failed the test cases. Please fix the bugs before submitting.",
           correctness: finalCorrectness,
@@ -315,7 +321,7 @@ export async function POST(req: Request) {
         userId: dbUser.id,
         challengeId: challenge.id,
         code: code || "",
-        explanation,
+        explanation: explanation || "Concept checks skipped (optional mode)",
         usedHint: usedHint ?? false,
         usedAiAssist: usedAiAssist ?? false,
         aiAssistPrompts: aiAssistPrompts ?? 0,
@@ -395,6 +401,7 @@ export async function POST(req: Request) {
       stdout,
       testResults,
       model,
+      conceptChecksSkipped: Boolean(skipConceptChecks),
     });
   } catch (error) {
     console.error("Submission evaluation error:", error);

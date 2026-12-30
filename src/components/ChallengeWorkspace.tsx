@@ -23,6 +23,7 @@ import { ALL_JAVASCRIPT_QUESTIONS } from "@/data/zeroToHeroJavaScript";
 import { MarkdownView } from "@/components/MarkdownView";
 import { CustomFileExplorer } from "@/components/CustomFileExplorer";
 import { defaultEditorExtensions } from "@/components/editorExtensions";
+import { ConceptCheckSkipModal } from "@/components/ConceptCheckSkipModal";
 
 function CodeUpdater({
   onChange,
@@ -179,27 +180,41 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         const keys = Object.keys(parsed);
         return keys.length > 1 || keys.some(k => k.includes(".java") || k.includes(".js"));
       }
-    } catch {}
+    } catch { }
     return false;
   }, [challenge.starterCode]);
 
   const filesRef = useRef<Record<string, string>>({});
 
+  const isUntouchedLegacyJsStarter = (code: string) => {
+    const compact = code
+      .replace(/\/\/.*$/gm, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s+/g, "");
+    return (
+      compact === "constfs=require('fs');functionmain(){constnumbers=fs.readFileSync(0,'utf-8').trim().split(/\\s+/).map(Number);}main();" ||
+      compact === "constfs=require('fs');functionmain(){constinput=fs.readFileSync(0,'utf-8').trim();}main();" ||
+      compact === "constfs=require('fs');functionmain(){constlines=fs.readFileSync(0,'utf-8').trim().split('\\n');}main();" ||
+      compact === "constfs=require('fs');functionmain(){constinput=fs.readFileSync(0,'utf-8').trim();constdata=JSON.parse(input);}main();" ||
+      /^functionsolve\([a-zA-Z0-9_,]*\)\{\}$/.test(compact)
+    );
+  };
+
   const initialCode = useMemo(() => {
-    if (typeof window !== "undefined") {
-      const savedCode = localStorage.getItem(`proofstack-code-${challenge.slug}`);
-      if (savedCode) return savedCode;
-    }
+    let starter = challenge.starterCode;
     try {
       const parsed = JSON.parse(challenge.starterCode);
-      return parsed["Main.java"] || parsed["/Main.java"] || parsed["main.js"] || parsed["/main.js"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
-    } catch {
-      return challenge.starterCode;
+      starter = parsed["Main.java"] || parsed["/Main.java"] || parsed["main.js"] || parsed["/main.js"] || parsed["workspace.tsx"] || parsed["workspace.py"] || challenge.starterCode;
+    } catch { }
+    if (typeof window !== "undefined") {
+      const savedCode = localStorage.getItem(`proofstack-code-${challenge.slug}`);
+      if (savedCode && !isUntouchedLegacyJsStarter(savedCode)) return savedCode;
     }
+    return starter;
   }, [challenge.slug, challenge.starterCode]);
 
   const codeRef = useRef(initialCode);
-  
+
   useEffect(() => {
     codeRef.current = initialCode;
   }, [initialCode]);
@@ -220,13 +235,13 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     let parsedStarter: Record<string, string> = {};
     try {
       parsedStarter = JSON.parse(challenge.starterCode);
-    } catch {}
+    } catch { }
 
     let savedFiles: Record<string, string> = {};
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem(`proofstack-files-${challenge.slug}`);
       if (saved) {
-        try { savedFiles = JSON.parse(saved); } catch {}
+        try { savedFiles = JSON.parse(saved); } catch { }
       }
     }
 
@@ -236,13 +251,16 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     const activeKey = normKeys.includes("/Employee.java")
       ? "/Employee.java"
       : normKeys.includes("/Main.java")
-      ? "/Main.java"
-      : (normKeys[0] || "/Employee.java");
+        ? "/Main.java"
+        : (normKeys[0] || "/Employee.java");
 
     keys.forEach((k) => {
       const normKey = k.startsWith("/") ? k : `/${k}`;
       const bareKey = k.replace(/^\/+/, "");
-      const content = savedFiles[bareKey] ?? savedFiles[normKey] ?? parsedStarter[k];
+      const savedVal = savedFiles[bareKey] ?? savedFiles[normKey];
+      const savedStr = typeof savedVal === "string" ? savedVal : (savedVal as any)?.code;
+      const useSaved = typeof savedStr === "string" && !isUntouchedLegacyJsStarter(savedStr);
+      const content = useSaved ? savedVal : parsedStarter[k];
       res[normKey] = {
         code: typeof content === "string" ? content : (content as any)?.code || "",
         active: normKey === activeKey,
@@ -270,7 +288,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
       if (saved) {
         try {
           setExplanationAnswers(JSON.parse(saved));
-        } catch {}
+        } catch { }
       }
     }
   }, [challenge.slug]);
@@ -289,20 +307,40 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         .then(r => r.json())
         .then(data => {
           if (data.draft) {
+            let didUpdateCode = false;
             if (data.draft.code) {
-              if (isMultiFile) {
-                localStorage.setItem(`proofstack-files-${challenge.slug}`, data.draft.code);
+              let hasUntouchedLegacy = isUntouchedLegacyJsStarter(data.draft.code);
+              if (!hasUntouchedLegacy) {
+                try {
+                  const parsedDraft = JSON.parse(data.draft.code);
+                  const mainJs = parsedDraft?.["main.js"] ?? parsedDraft?.["/main.js"];
+                  if (typeof mainJs === "string" && isUntouchedLegacyJsStarter(mainJs)) {
+                    hasUntouchedLegacy = true;
+                  }
+                } catch { }
+              }
+              if (hasUntouchedLegacy) {
+                if (isMultiFile) {
+                  localStorage.setItem(`proofstack-files-${challenge.slug}`, challenge.starterCode);
+                }
               } else {
-                localStorage.setItem(`proofstack-code-${challenge.slug}`, data.draft.code);
+                if (isMultiFile) {
+                  localStorage.setItem(`proofstack-files-${challenge.slug}`, data.draft.code);
+                } else {
+                  localStorage.setItem(`proofstack-code-${challenge.slug}`, data.draft.code);
+                }
+                didUpdateCode = true;
               }
             }
             if (data.draft.explanation) {
               localStorage.setItem(`proofstack-answers-${challenge.slug}`, data.draft.explanation);
-              try { setExplanationAnswers(JSON.parse(data.draft.explanation)); } catch {}
+              try { setExplanationAnswers(JSON.parse(data.draft.explanation)); } catch { }
             }
-            window.location.reload();
+            if (didUpdateCode) {
+              window.location.reload();
+            }
           }
-        }).catch(() => {});
+        }).catch(() => { });
     }
   }, [challenge.id, challenge.slug, isMultiFile]);
 
@@ -313,22 +351,33 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         ? JSON.stringify(filesRef.current)
         : codeRef.current;
       fetch("/api/drafts", {
-         method: "POST",
-         headers: { "Content-Type": "application/json" },
-         body: JSON.stringify({ 
-           challengeId: challenge.id, 
-           code: currentCodePayload, 
-           explanation: JSON.stringify(explanationAnswers) 
-         })
-      }).catch(() => {});
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          challengeId: challenge.id,
+          code: currentCodePayload,
+          explanation: JSON.stringify(explanationAnswers)
+        })
+      }).catch(() => { });
     }, 5000);
     return () => clearInterval(interval);
   }, [challenge.id, explanationAnswers, isMultiFile]);
 
-  const handleResetCode = () => {
+  const handleResetCode = async () => {
     if (confirm("Reset code to the original starter template? Any unsaved edits will be replaced.")) {
+      try {
+        await fetch("/api/drafts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            challengeId: challenge.id,
+            code: challenge.starterCode,
+            explanation: JSON.stringify(explanationAnswers),
+          }),
+        });
+      } catch { }
       if (isMultiFile) {
-        localStorage.removeItem(`proofstack-files-${challenge.slug}`);
+        localStorage.setItem(`proofstack-files-${challenge.slug}`, challenge.starterCode);
       } else {
         localStorage.removeItem(`proofstack-code-${challenge.slug}`);
       }
@@ -397,7 +446,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
 
         const combined = finalTranscriptBase + finalTranscript + interimTranscript;
         setExplanationAnswers(prev => ({ ...prev, [index]: combined }));
-        
+
         if (finalTranscript) {
           finalTranscriptBase += finalTranscript + " ";
         }
@@ -439,7 +488,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
             });
           }
         }
-      } catch {}
+      } catch { }
     }
     return list;
   });
@@ -450,15 +499,41 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     return trackQuestions.filter(q => completedSlugsSet.has(q.slug)).length;
   }, [trackQuestions, completedSlugsSet]);
 
-  const completedPercent = trackQuestions.length > 0 
-    ? Math.round((completedCount / trackQuestions.length) * 100) 
+  const completedPercent = trackQuestions.length > 0
+    ? Math.round((completedCount / trackQuestions.length) * 100)
     : 0;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [conceptChecksOpen, setConceptChecksOpen] = useState(true);
+  const [conceptChecksOptional, setConceptChecksOptional] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("proofstack-concept-checks-optional") === "true";
+  });
+  const [skipModalOpen, setSkipModalOpen] = useState(false);
+  const [skipModalFromSubmit, setSkipModalFromSubmit] = useState(false);
   const [sidebarFilter, setSidebarFilter] = useState<"all" | "completed" | "pending">("all");
   const [sidebarSearch, setSidebarSearch] = useState("");
   const activeQuestionRef = useRef<HTMLButtonElement | null>(null);
+
+  const enableOptionalConceptChecks = () => {
+    setConceptChecksOptional(true);
+    try {
+      localStorage.setItem("proofstack-concept-checks-optional", "true");
+    } catch { }
+  };
+
+  const toggleOptionalConceptChecks = () => {
+    if (conceptChecksOptional) {
+      setConceptChecksOptional(false);
+      try {
+        localStorage.setItem("proofstack-concept-checks-optional", "false");
+      } catch { }
+      toast.success("Concept checks set to required");
+    } else {
+      setSkipModalFromSubmit(false);
+      setSkipModalOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (isSidebarOpen && activeQuestionRef.current) {
@@ -482,7 +557,21 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     });
   }, [trackQuestions, completedSlugsSet, sidebarFilter, sidebarSearch]);
 
-  const runDiagnostics = async (action: "run" | "submit") => {
+  const runDiagnostics = async (action: "run" | "submit", forceSkipConcepts = false) => {
+    const hasMissingConceptChecks =
+      !isInfosysTrack &&
+      explanationQuestions.length > 0 &&
+      explanationQuestions.some((_, i) => !(explanationAnswers[i] || "").trim());
+
+    if (action === "submit" && hasMissingConceptChecks && !conceptChecksOptional && !forceSkipConcepts) {
+      setSkipModalFromSubmit(true);
+      setSkipModalOpen(true);
+      return;
+    }
+
+    const shouldSkipConceptChecks =
+      hasMissingConceptChecks && (conceptChecksOptional || forceSkipConcepts);
+
     setBusy(true);
     setLogs([]);
     setEvalResult(null);
@@ -493,8 +582,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
       action === "run"
         ? "[SYSTEM] Compiling & running sample test cases..."
         : isInfosysTrack
-        ? "[SYSTEM] Compiling & running all test cases..."
-        : "[SYSTEM] Compiling, testing, and evaluating your solution...",
+          ? "[SYSTEM] Compiling & running all test cases..."
+          : "[SYSTEM] Compiling, testing, and evaluating your solution...",
     ];
 
     for (let i = 0; i < steps.length; i++) {
@@ -505,19 +594,23 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
     // For Infosys track: bypass AI evaluation
     const currentExplanationPayload = isInfosysTrack
       ? "Infosys track bypass"
-      : explanationQuestions.length > 0 
+      : explanationQuestions.length > 0
         ? explanationQuestions.map((q, i) => `Q: ${q}\nA: ${explanationAnswers[i] || "No answer provided"}`).join("\n\n")
         : Object.values(explanationAnswers).filter(Boolean).join(" | ") || "No explanation provided.";
-      
+
     const payloadCode = isMultiFile && Object.keys(filesRef.current).length > 0
       ? JSON.stringify(filesRef.current)
       : codeRef.current;
 
-    const currentHash = JSON.stringify({ code: payloadCode, explanation: currentExplanationPayload });
-    
+    const currentHash = JSON.stringify({
+      code: payloadCode,
+      explanation: currentExplanationPayload,
+      skipConceptChecks: shouldSkipConceptChecks,
+    });
+
     let finalAction = action as string;
     let cachedResult = null;
-    
+
     if (action === "submit" && currentHash === lastRunHashRef.current && evalResult) {
       finalAction = "submit_cached";
       cachedResult = evalResult;
@@ -536,11 +629,12 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           usedAiAssist: useHint,
           action: finalAction,
           cachedResult,
+          skipConceptChecks: shouldSkipConceptChecks,
         }),
       });
 
       const result = await res.json();
-      
+
       if (result.testResults?.length > 0) {
         setTestResults(result.testResults);
         setActiveTestTab(0);
@@ -566,11 +660,11 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
       }
 
       setEvalResult(result);
-      
+
       setLogs(prev => [
-        ...prev, 
-        "--- STDOUT ---", 
-        ...(result.stdout ? result.stdout.split('\n') : ["(No output)"]), 
+        ...prev,
+        "--- STDOUT ---",
+        ...(result.stdout ? result.stdout.split('\n') : ["(No output)"]),
         "--------------"
       ]);
 
@@ -595,7 +689,7 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           const next = Array.from(new Set([...prev, challenge.slug]));
           try {
             localStorage.setItem("proofstack_completed_slugs", JSON.stringify(next));
-          } catch {}
+          } catch { }
           return next;
         });
       } else {
@@ -615,32 +709,47 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
   }
 
   return (
-    <div className={`h-screen w-full flex flex-col font-sans overflow-hidden transition-colors ${
-      isLight ? "bg-[#F5F7FA] text-[#1F2937]" : "bg-[#1e1e1e] text-[#cccccc]"
-    }`}>
-      {/* ══ TOP BAR ══ */}
-      <header className={`h-[48px] border-b flex items-center justify-between px-4 flex-shrink-0 transition-colors ${
-        isLight ? "border-[#E2E8F0] bg-white text-[#1F2937]" : "border-[#333333] bg-[#252526]"
+    <div className={`h-screen w-full flex flex-col font-sans overflow-hidden transition-colors ${isLight ? "bg-[#F5F7FA] text-[#1F2937]" : "bg-[#1e1e1e] text-[#cccccc]"
       }`}>
+      <ConceptCheckSkipModal
+        isOpen={skipModalOpen}
+        isLight={isLight}
+        fromSubmit={skipModalFromSubmit}
+        onClose={() => {
+          setSkipModalOpen(false);
+          if (skipModalFromSubmit) {
+            setConceptChecksOpen(true);
+          }
+        }}
+        onConfirmOptional={() => {
+          enableOptionalConceptChecks();
+          setSkipModalOpen(false);
+          toast.success("Concept checks are now optional for all questions.");
+          if (skipModalFromSubmit) {
+            runDiagnostics("submit", true);
+          }
+        }}
+      />
+
+      {/* ══ TOP BAR ══ */}
+      <header className={`h-[48px] border-b flex items-center justify-between px-4 flex-shrink-0 transition-colors ${isLight ? "border-[#E2E8F0] bg-white text-[#1F2937]" : "border-[#333333] bg-[#252526]"
+        }`}>
         <div className="flex items-center gap-4">
-          <div className={`flex items-center gap-2 font-display font-bold text-sm tracking-tight ${
-            isLight ? "text-[#1F2937]" : "text-white"
-          }`}>
-            <div className={`w-6 h-6 flex items-center justify-center rounded-sm font-black text-xs ${
-              isLight ? "bg-black text-white" : "bg-white text-black"
-            }`}>C</div>
+          <div className={`flex items-center gap-2 font-display font-bold text-sm tracking-tight ${isLight ? "text-[#1F2937]" : "text-white"
+            }`}>
+            <div className={`w-6 h-6 flex items-center justify-center rounded-sm font-black text-xs ${isLight ? "bg-black text-white" : "bg-white text-black"
+              }`}>C</div>
             code.gessions
           </div>
           <div className={`w-px h-4 ${isLight ? "bg-[#E2E8F0]" : "bg-[#424242]"}`} />
           <button
             onClick={() => handleNavigate(
               isJavaExamPrepTrack ? "/zero-to-hero/java-exam-prep" :
-              isJavaTrack ? "/zero-to-hero/java" :
-              (isInfosysTrack ? "/zero-to-hero/infosys" : "/challenges")
+                isJavaTrack ? "/zero-to-hero/java" :
+                  (isInfosysTrack ? "/zero-to-hero/infosys" : "/challenges")
             )}
-            className={`flex items-center gap-1.5 text-xs font-mono transition-colors ${
-              isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
-            }`}
+            className={`flex items-center gap-1.5 text-xs font-mono transition-colors ${isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
+              }`}
           >
             <ChevronRight size={14} className="rotate-180" />
             {isJavaExamPrepTrack ? "Java Exam Prep" : isJavaTrack ? "Java Track" : (isInfosysTrack ? "Infosys Track" : "Challenges")}
@@ -651,9 +760,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               onClick={() => prevSlug && handleNavigate(`/challenges/${prevSlug}`)}
               disabled={!prevSlug}
               title={prevSlug ? "Previous Question" : "First Question"}
-              className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
-                isLight ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
-              }`}
+              className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${isLight ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+                }`}
             >
               <ChevronLeft size={14} />
             </button>
@@ -664,9 +772,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               onClick={() => nextSlug && handleNavigate(`/challenges/${nextSlug}`)}
               disabled={!nextSlug}
               title={nextSlug ? "Next Question" : "Last Question"}
-              className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
-                isLight ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
-              }`}
+              className={`p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${isLight ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+                }`}
             >
               <ChevronRight size={14} />
             </button>
@@ -674,20 +781,18 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         </div>
 
         <div className="flex items-center gap-2">
-          <div className={`flex items-center gap-2 text-[10px] font-mono mr-2 ${
-            isLight ? "text-[#64748B]" : "text-[#71717a]"
-          }`}>
+          <div className={`flex items-center gap-2 text-[10px] font-mono mr-2 ${isLight ? "text-[#64748B]" : "text-[#71717a]"
+            }`}>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Autosaved just now
           </div>
 
           <button
             onClick={toggleTheme}
-            className={`w-7 h-7 rounded flex items-center justify-center transition-colors mr-2 ${
-              isLight
-                ? "text-[#64748B] hover:text-[#1F2937] hover:bg-[#F0F2F5]"
-                : "text-[#a1a1aa] hover:text-white hover:bg-[#333333]"
-            }`}
+            className={`w-7 h-7 rounded flex items-center justify-center transition-colors mr-2 ${isLight
+              ? "text-[#64748B] hover:text-[#1F2937] hover:bg-[#F0F2F5]"
+              : "text-[#a1a1aa] hover:text-white hover:bg-[#333333]"
+              }`}
             title={isLight ? "Switch to dark mode" : "Switch to light mode"}
             aria-label="Toggle theme"
           >
@@ -697,15 +802,14 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           {explanationQuestions.length > 0 && (
             <button
               onClick={() => setConceptChecksOpen((prev) => !prev)}
-              className={`h-7 px-2.5 rounded flex items-center gap-1.5 text-xs font-mono font-bold transition-colors ${
-                conceptChecksOpen
-                  ? isLight
-                    ? "bg-amber-100 text-amber-800 border border-amber-300"
-                    : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                  : isLight
+              className={`h-7 px-2.5 rounded flex items-center gap-1.5 text-xs font-mono font-bold transition-colors ${conceptChecksOpen
+                ? isLight
+                  ? "bg-amber-100 text-amber-800 border border-amber-300"
+                  : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                : isLight
                   ? "hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937]"
                   : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
-              }`}
+                }`}
               title={conceptChecksOpen ? "Minimize Concept Checks" : "Open Concept Checks"}
             >
               <HelpCircle size={13} />
@@ -722,11 +826,10 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           <button
             onClick={() => runDiagnostics("run")}
             disabled={busy}
-            className={`h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold transition-colors disabled:opacity-50 ${
-              isLight
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
-                : "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
-            }`}
+            className={`h-7 px-3 rounded flex items-center gap-1.5 text-xs font-mono font-bold transition-colors disabled:opacity-50 ${isLight
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
+              : "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
+              }`}
           >
             <Play size={12} /> {busy ? "Running..." : "Run"}
           </button>
@@ -747,100 +850,86 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           <aside
             onClick={() => setIsSidebarOpen(true)}
             title={`Question Grid (${completedCount}/${trackQuestions.length} completed) · Click to expand`}
-            className={`w-12 border-r flex flex-col items-center justify-between py-3.5 cursor-pointer transition-colors select-none z-20 shrink-0 ${
-              isLight
-                ? "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]"
-                : "bg-[#1e1e1e] hover:bg-[#232325] border-[#333333]"
-            }`}
+            className={`w-12 border-r flex flex-col items-center justify-between py-3.5 cursor-pointer transition-colors select-none z-20 shrink-0 ${isLight
+              ? "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]"
+              : "bg-[#1e1e1e] hover:bg-[#232325] border-[#333333]"
+              }`}
           >
             {/* Top: Grid Icon & Expand indicator */}
             <div className="flex flex-col items-center gap-1.5">
-              <div className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${
-                isLight
-                  ? "bg-[#F0F2F5] text-[#64748B] hover:text-amber-600 hover:bg-amber-50"
-                  : "bg-[#28282a] group-hover:bg-amber-500/20 text-[#a1a1aa] hover:text-amber-400"
-              }`}>
+              <div className={`w-8 h-8 rounded flex items-center justify-center transition-colors ${isLight
+                ? "bg-[#F0F2F5] text-[#64748B] hover:text-amber-600 hover:bg-amber-50"
+                : "bg-[#28282a] group-hover:bg-amber-500/20 text-[#a1a1aa] hover:text-amber-400"
+                }`}>
                 <LayoutGrid size={16} />
               </div>
-              <span className={`text-[9px] font-mono font-bold tracking-tight ${
-                isLight ? "text-[#64748B]" : "text-[#71717a]"
-              }`}>
+              <span className={`text-[9px] font-mono font-bold tracking-tight ${isLight ? "text-[#64748B]" : "text-[#71717a]"
+                }`}>
                 Q-GRID
               </span>
             </div>
 
             {/* Middle: Vertical progress bar & completed count */}
             <div className="flex flex-col items-center gap-2 my-2 w-full px-2">
-              <span className={`text-[10px] font-mono font-bold ${
-                isLight ? "text-emerald-600" : "text-emerald-400"
-              }`}>
+              <span className={`text-[10px] font-mono font-bold ${isLight ? "text-emerald-600" : "text-emerald-400"
+                }`}>
                 {completedCount}
               </span>
-              <div className={`w-1.5 h-24 rounded-full overflow-hidden flex flex-col justify-end ${
-                isLight ? "bg-[#E2E8F0]" : "bg-[#2a2a2c]"
-              }`}>
+              <div className={`w-1.5 h-24 rounded-full overflow-hidden flex flex-col justify-end ${isLight ? "bg-[#E2E8F0]" : "bg-[#2a2a2c]"
+                }`}>
                 <div
                   className="w-full bg-emerald-500 transition-all duration-500 rounded-full"
                   style={{ height: `${completedPercent}%` }}
                 />
               </div>
-              <span className={`text-[9px] font-mono ${
-                isLight ? "text-[#64748B]" : "text-[#71717a]"
-              }`}>
+              <span className={`text-[9px] font-mono ${isLight ? "text-[#64748B]" : "text-[#71717a]"
+                }`}>
                 /{trackQuestions.length}
               </span>
             </div>
 
             {/* Bottom: percentage & expand arrow */}
             <div className="flex flex-col items-center gap-1.5">
-              <span className={`text-[10px] font-mono font-bold ${
-                isLight ? "text-amber-600" : "text-amber-400"
-              }`}>
+              <span className={`text-[10px] font-mono font-bold ${isLight ? "text-amber-600" : "text-amber-400"
+                }`}>
                 {completedPercent}%
               </span>
-              <div className={`w-6 h-6 rounded flex items-center justify-center ${
-                isLight ? "bg-[#F0F2F5] text-[#64748B]" : "bg-[#28282a] text-[#a1a1aa]"
-              }`}>
+              <div className={`w-6 h-6 rounded flex items-center justify-center ${isLight ? "bg-[#F0F2F5] text-[#64748B]" : "bg-[#28282a] text-[#a1a1aa]"
+                }`}>
                 <ChevronRight size={13} />
               </div>
             </div>
           </aside>
         ) : (
-          <aside className={`w-80 border-r flex flex-col z-20 shrink-0 h-full select-none ${
-            isLight ? "bg-white border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
-          }`}>
-            {/* Sidebar Header */}
-            <div className={`p-3.5 border-b flex items-center justify-between ${
-              isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#252526] border-[#333333]"
+          <aside className={`w-80 border-r flex flex-col z-20 shrink-0 h-full select-none ${isLight ? "bg-white border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
             }`}>
+            {/* Sidebar Header */}
+            <div className={`p-3.5 border-b flex items-center justify-between ${isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#252526] border-[#333333]"
+              }`}>
               <div className="flex items-center gap-2">
                 <LayoutGrid size={15} className="text-amber-500" />
-                <span className={`text-xs font-mono font-bold uppercase tracking-wider ${
-                  isLight ? "text-[#1F2937]" : "text-white"
-                }`}>
+                <span className={`text-xs font-mono font-bold uppercase tracking-wider ${isLight ? "text-[#1F2937]" : "text-white"
+                  }`}>
                   {isJavaTrack ? "Java Questions" : (isInfosysTrack ? "Infosys Questions" : "Questions")}
                 </span>
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                  isLight ? "bg-[#E2E8F0] text-[#64748B]" : "bg-[#333333] text-[#a1a1aa]"
-                }`}>
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${isLight ? "bg-[#E2E8F0] text-[#64748B]" : "bg-[#333333] text-[#a1a1aa]"
+                  }`}>
                   {trackQuestions.length}
                 </span>
               </div>
               <button
                 onClick={() => setIsSidebarOpen(false)}
                 title="Collapse sidebar"
-                className={`p-1 rounded transition-colors ${
-                  isLight ? "hover:bg-[#E2E8F0] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
-                }`}
+                className={`p-1 rounded transition-colors ${isLight ? "hover:bg-[#E2E8F0] text-[#64748B] hover:text-[#1F2937]" : "hover:bg-[#333333] text-[#a1a1aa] hover:text-white"
+                  }`}
               >
                 <ChevronLeft size={16} />
               </button>
             </div>
 
             {/* Track Progress Bar */}
-            <div className={`w-full h-1 overflow-hidden ${
-              isLight ? "bg-[#E2E8F0]" : "bg-[#252526]"
-            }`} title={`${completedCount} / ${trackQuestions.length} completed (${completedPercent}%)`}>
+            <div className={`w-full h-1 overflow-hidden ${isLight ? "bg-[#E2E8F0]" : "bg-[#252526]"
+              }`} title={`${completedCount} / ${trackQuestions.length} completed (${completedPercent}%)`}>
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-amber-500 transition-all duration-500"
                 style={{ width: `${completedPercent}%` }}
@@ -848,29 +937,27 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
             </div>
 
             {/* Filter Tabs */}
-            <div className={`p-2 border-b flex gap-1 ${
-              isLight ? "border-[#E2E8F0] bg-white" : "border-[#2e2e30] bg-[#1e1e1e]"
-            }`}>
+            <div className={`p-2 border-b flex gap-1 ${isLight ? "border-[#E2E8F0] bg-white" : "border-[#2e2e30] bg-[#1e1e1e]"
+              }`}>
               {(["all", "completed", "pending"] as const).map((filter) => {
                 const count =
                   filter === "all"
                     ? trackQuestions.length
                     : filter === "completed"
-                    ? completedCount
-                    : trackQuestions.length - completedCount;
+                      ? completedCount
+                      : trackQuestions.length - completedCount;
                 return (
                   <button
                     key={filter}
                     onClick={() => setSidebarFilter(filter)}
-                    className={`flex-1 py-1 text-[10px] font-mono rounded capitalize transition-colors ${
-                      sidebarFilter === filter
-                        ? isLight
-                          ? "bg-amber-50 text-amber-700 border border-amber-300 font-bold"
-                          : "bg-amber-500/20 text-amber-400 border border-amber-500/30 font-bold"
-                        : isLight
+                    className={`flex-1 py-1 text-[10px] font-mono rounded capitalize transition-colors ${sidebarFilter === filter
+                      ? isLight
+                        ? "bg-amber-50 text-amber-700 border border-amber-300 font-bold"
+                        : "bg-amber-500/20 text-amber-400 border border-amber-500/30 font-bold"
+                      : isLight
                         ? "text-[#64748B] hover:bg-[#F0F2F5] hover:text-[#1F2937]"
                         : "text-[#a1a1aa] hover:bg-[#2a2a2a] hover:text-white"
-                    }`}
+                      }`}
                   >
                     {filter} ({count})
                   </button>
@@ -881,9 +968,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
             {/* Question Number Grid */}
             <div className="flex-1 overflow-y-auto p-3">
               {filteredQuestions.length === 0 ? (
-                <div className={`p-6 text-center text-xs font-mono ${
-                  isLight ? "text-[#94A3B8]" : "text-[#71717a]"
-                }`}>
+                <div className={`p-6 text-center text-xs font-mono ${isLight ? "text-[#94A3B8]" : "text-[#71717a]"
+                  }`}>
                   No questions match filter
                 </div>
               ) : (
@@ -904,17 +990,16 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                           }
                         }}
                         title={`#${qNum}: ${q.title} (${q.difficulty.toUpperCase()})${isCompleted ? " · Solved" : ""}`}
-                        className={`h-9 rounded flex items-center justify-center font-mono text-xs transition-all group relative ${
-                          isCurrent
-                            ? "bg-amber-500 text-black font-black ring-2 ring-amber-400/80 shadow-md scale-105 z-10"
-                            : isCompleted
+                        className={`h-9 rounded flex items-center justify-center font-mono text-xs transition-all group relative ${isCurrent
+                          ? "bg-amber-500 text-black font-black ring-2 ring-amber-400/80 shadow-md scale-105 z-10"
+                          : isCompleted
                             ? isLight
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 font-bold"
                               : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30 font-bold"
                             : isLight
-                            ? "bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0] hover:text-[#1F2937] hover:border-[#CBD5E1] hover:bg-[#F1F5F9]"
-                            : "bg-[#252526] text-[#888888] border border-[#333333] hover:text-white hover:border-[#555555] hover:bg-[#2e2e30]"
-                        }`}
+                              ? "bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0] hover:text-[#1F2937] hover:border-[#CBD5E1] hover:bg-[#F1F5F9]"
+                              : "bg-[#252526] text-[#888888] border border-[#333333] hover:text-white hover:border-[#555555] hover:bg-[#2e2e30]"
+                          }`}
                       >
                         {qNum}
                       </button>
@@ -929,13 +1014,11 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
         <PanelGroup orientation="horizontal" className="w-full h-full">
 
           {/* ═══ LEFT PANEL ═══ */}
-          <Panel defaultSize={25} minSize={20} className={`flex flex-col overflow-y-auto transition-colors ${
-            isLight ? "bg-white text-[#1F2937] border-r border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
-          }`}>
+          <Panel defaultSize={25} minSize={20} className={`flex flex-col overflow-y-auto transition-colors ${isLight ? "bg-white text-[#1F2937] border-r border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
+            }`}>
             <div className="p-5 space-y-6 flex-1">
-              <h1 className={`font-display text-sm font-semibold leading-snug tracking-tight ${
-                isLight ? "text-[#1F2937]" : "text-white"
-              }`}>
+              <h1 className={`font-display text-sm font-semibold leading-snug tracking-tight ${isLight ? "text-[#1F2937]" : "text-white"
+                }`}>
                 {(currentTrackIndex !== -1 ? currentTrackIndex + 1 : (currentIndex !== -1 ? currentIndex + 1 : null)) && (
                   <span className="text-amber-500 mr-2 opacity-90">
                     {(currentTrackIndex !== -1 ? currentTrackIndex + 1 : currentIndex + 1)}.
@@ -947,18 +1030,16 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               <MarkdownView content={challenge.description} isLight={isLight} />
 
               <div className="space-y-2">
-                <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
-                  isLight ? "text-[#1F2937]" : "text-white"
-                }`}>Your Objective</p>
+                <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isLight ? "text-[#1F2937]" : "text-white"
+                  }`}>Your Objective</p>
                 <p className={`text-xs leading-relaxed ${isLight ? "text-[#4B5563]" : "text-[#a1a1aa]"}`}>{challenge.expectedBehavior}</p>
               </div>
 
               <div className="space-y-2">
                 <button
                   onClick={() => { setHintsOpen(v => !v); setUseHint(true); }}
-                  className={`flex items-center justify-between w-full text-[11px] font-mono font-bold uppercase tracking-wider transition-colors ${
-                    isLight ? "text-[#1F2937] hover:text-amber-600" : "text-white hover:text-amber-400"
-                  }`}
+                  className={`flex items-center justify-between w-full text-[11px] font-mono font-bold uppercase tracking-wider transition-colors ${isLight ? "text-[#1F2937] hover:text-amber-600" : "text-white hover:text-amber-400"
+                    }`}
                 >
                   <span>Hints</span>
                   <ChevronRight size={13} className={`transition-transform ${hintsOpen ? "rotate-90" : ""}`} />
@@ -974,30 +1055,24 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
 
               {testCases.length > 0 && (
                 <div className="space-y-2">
-                  <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
-                    isLight ? "text-[#1F2937]" : "text-white"
-                  }`}>Example I/O</p>
-                  <div className={`surface border rounded overflow-hidden ${
-                    isLight ? "border-[#E2E8F0] bg-white" : "border-[#333333]"
-                  }`}>
-                    <div className={`px-3 py-2 border-b flex items-center justify-between ${
-                      isLight ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]" : "bg-[#1e1e1e] border-[#333333] text-[#a1a1aa]"
+                  <p className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isLight ? "text-[#1F2937]" : "text-white"
+                    }`}>Example I/O</p>
+                  <div className={`surface border rounded overflow-hidden ${isLight ? "border-[#E2E8F0] bg-white" : "border-[#333333]"
                     }`}>
+                    <div className={`px-3 py-2 border-b flex items-center justify-between ${isLight ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]" : "bg-[#1e1e1e] border-[#333333] text-[#a1a1aa]"
+                      }`}>
                       <span className="text-[10px] font-mono uppercase tracking-wider">Input</span>
                     </div>
-                    <div className={`px-3 py-2 text-xs font-mono whitespace-pre-wrap ${
-                      isLight ? "bg-white text-[#1F2937]" : "bg-[#151515] text-white"
-                    }`}>
+                    <div className={`px-3 py-2 text-xs font-mono whitespace-pre-wrap ${isLight ? "bg-white text-[#1F2937]" : "bg-[#151515] text-white"
+                      }`}>
                       {testCases[0].input || "(No Input)"}
                     </div>
-                    <div className={`px-3 py-2 border-b border-t flex items-center justify-between ${
-                      isLight ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]" : "bg-[#1e1e1e] border-[#333333] text-[#a1a1aa]"
-                    }`}>
+                    <div className={`px-3 py-2 border-b border-t flex items-center justify-between ${isLight ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]" : "bg-[#1e1e1e] border-[#333333] text-[#a1a1aa]"
+                      }`}>
                       <span className="text-[10px] font-mono uppercase tracking-wider">Expected Output</span>
                     </div>
-                    <div className={`px-3 py-2 text-xs font-mono whitespace-pre-wrap ${
-                      isLight ? "bg-white text-emerald-700" : "bg-[#151515] text-emerald-400"
-                    }`}>
+                    <div className={`px-3 py-2 text-xs font-mono whitespace-pre-wrap ${isLight ? "bg-white text-emerald-700" : "bg-[#151515] text-emerald-400"
+                      }`}>
                       {testCases[0].expectedOutput}
                     </div>
                   </div>
@@ -1008,11 +1083,10 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                 {tagsList.map((tag: string) => (
                   <span
                     key={tag}
-                    className={`text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded ${
-                      isLight
-                        ? "text-amber-800 border-amber-300 bg-amber-50"
-                        : "text-amber-400 border-amber-500/30 bg-amber-500/5"
-                    }`}
+                    className={`text-[9px] font-mono uppercase px-1.5 py-0.5 border rounded ${isLight
+                      ? "text-amber-800 border-amber-300 bg-amber-50"
+                      : "text-amber-400 border-amber-500/30 bg-amber-500/5"
+                      }`}
                   >
                     {tag}
                   </span>
@@ -1020,32 +1094,30 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
               </div>
 
               {evalResult && (
-                <div className={`p-4 rounded border text-xs font-mono space-y-3 ${
-                  isLight
-                    ? evalResult.passed
-                      ? "border-emerald-300 bg-emerald-50/70"
-                      : evalResult.correctness >= 7 && evalResult.explanation !== undefined
+                <div className={`p-4 rounded border text-xs font-mono space-y-3 ${isLight
+                  ? evalResult.passed
+                    ? "border-emerald-300 bg-emerald-50/70"
+                    : evalResult.correctness >= 7 && evalResult.explanation !== undefined
                       ? "border-amber-300 bg-amber-50/70"
                       : "border-rose-300 bg-rose-50/70"
-                    : evalResult.passed
+                  : evalResult.passed
                     ? "border-emerald-500/25 bg-emerald-500/5"
                     : evalResult.correctness >= 7 && evalResult.explanation !== undefined
-                    ? "border-amber-500/25 bg-amber-500/5"
-                    : "border-rose-500/25 bg-rose-500/5"
-                }`}>
-                  <div className={`flex items-center gap-2 font-bold ${
-                    isLight
-                      ? evalResult.passed
-                        ? "text-emerald-700"
-                        : evalResult.correctness >= 7 && evalResult.explanation !== undefined
+                      ? "border-amber-500/25 bg-amber-500/5"
+                      : "border-rose-500/25 bg-rose-500/5"
+                  }`}>
+                  <div className={`flex items-center gap-2 font-bold ${isLight
+                    ? evalResult.passed
+                      ? "text-emerald-700"
+                      : evalResult.correctness >= 7 && evalResult.explanation !== undefined
                         ? "text-amber-700"
                         : "text-rose-700"
-                      : evalResult.passed
+                    : evalResult.passed
                       ? "text-emerald-400"
                       : evalResult.correctness >= 7 && evalResult.explanation !== undefined
-                      ? "text-amber-400"
-                      : "text-rose-400"
-                  }`}>
+                        ? "text-amber-400"
+                        : "text-rose-400"
+                    }`}>
                     {evalResult.passed ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
                     {evalResult.passed ? "PASSED" : (evalResult.correctness >= 7 && evalResult.explanation !== undefined ? "CODE PASSED, EXPLANATION FAILED" : "FAILED")}
                   </div>
@@ -1073,33 +1145,29 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                       }
                       return <span>Code Correctness: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.correctness}/10</span></span>;
                     })()}
-                    {typeof evalResult.explanation === 'number' && <span>Explanation: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.explanation}/10</span></span>}
+                    {typeof evalResult.explanation === 'number' && !evalResult.conceptChecksSkipped && <span>Explanation: <span className={isLight ? "text-[#1F2937]" : "text-white"}>{evalResult.explanation}/10</span></span>}
                   </div>
-                  <div className={`flex items-center justify-between pt-3 border-t mt-2 ${
-                    isLight ? "border-[#E2E8F0]" : "border-[#424242]/30"
-                  }`}>
+                  <div className={`flex items-center justify-between pt-3 border-t mt-2 ${isLight ? "border-[#E2E8F0]" : "border-[#424242]/30"
+                    }`}>
                     {prevSlug ? (
-                      <button onClick={() => handleNavigate(`/challenges/${prevSlug}`)} className={`text-[10px] flex items-center gap-1 transition-colors ${
-                        isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
-                      }`}>
+                      <button onClick={() => handleNavigate(`/challenges/${prevSlug}`)} className={`text-[10px] flex items-center gap-1 transition-colors ${isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#a1a1aa] hover:text-white"
+                        }`}>
                         <ChevronRight size={12} className="rotate-180" /> Prev Challenge
                       </button>
                     ) : <span />}
                     {nextSlug && evalResult.passed ? (
-                      <button onClick={() => handleNavigate(`/challenges/${nextSlug}`)} className={`text-[10px] px-2 py-1.5 rounded flex items-center gap-1 transition-colors ${
-                        isLight ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200" : "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400"
-                      }`}>
+                      <button onClick={() => handleNavigate(`/challenges/${nextSlug}`)} className={`text-[10px] px-2 py-1.5 rounded flex items-center gap-1 transition-colors ${isLight ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200" : "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400"
+                        }`}>
                         Next Challenge <ChevronRight size={12} />
                       </button>
                     ) : <span />}
                   </div>
                   {evalResult.passed && evalResult.submissionId && (
-                    <button onClick={() => window.open(`/report/${evalResult.submissionId}`, '_blank')} className={`w-full mt-3 py-1.5 rounded text-[10px] font-bold transition-colors border flex justify-center items-center gap-1.5 ${
-                      isLight
-                        ? "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300"
-                        : "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border-amber-500/30"
-                    }`}>
-                       <Download size={12} /> Download PDF Report
+                    <button onClick={() => window.open(`/report/${evalResult.submissionId}`, '_blank')} className={`w-full mt-3 py-1.5 rounded text-[10px] font-bold transition-colors border flex justify-center items-center gap-1.5 ${isLight
+                      ? "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300"
+                      : "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border-amber-500/30"
+                      }`}>
+                      <Download size={12} /> Download PDF Report
                     </button>
                   )}
                 </div>
@@ -1107,16 +1175,14 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
             </div>
           </Panel>
 
-          <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${
-            isLight
-              ? "bg-[#E2E8F0] hover:bg-amber-500/50 border-[#CBD5E1]"
-              : "bg-[#1e1e1e] hover:bg-amber-500/50 border-[#333333]"
-          }`} />
+          <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${isLight
+            ? "bg-[#E2E8F0] hover:bg-amber-500/50 border-[#CBD5E1]"
+            : "bg-[#1e1e1e] hover:bg-amber-500/50 border-[#333333]"
+            }`} />
 
           {/* ═══ CENTER PANEL (IDE) ═══ */}
-          <Panel defaultSize={explanationQuestions.length > 0 ? 55 : 75} minSize={30} className={`flex flex-col min-w-0 relative ${
-            isLight ? "bg-white" : "bg-[#1e1e1e]"
-          }`}>
+          <Panel defaultSize={explanationQuestions.length > 0 ? 55 : 75} minSize={30} className={`flex flex-col min-w-0 relative ${isLight ? "bg-white" : "bg-[#1e1e1e]"
+            }`}>
             <SandpackProvider
               template="vanilla"
               theme={isLight ? (sandpackLightTheme as any) : "dark"}
@@ -1126,8 +1192,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                 activeFile: visibleFileNames.includes("/Employee.java")
                   ? "/Employee.java"
                   : visibleFileNames.includes("/Main.java")
-                  ? "/Main.java"
-                  : visibleFileNames[0],
+                    ? "/Main.java"
+                    : visibleFileNames[0],
               }}
             >
               <CodeUpdater
@@ -1143,23 +1209,31 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                     <div className={`flex-1 relative ${isLight ? "bg-white" : "bg-[#1e1e1e]"}`}>
                       <SandpackLayout style={{ height: "100%", background: "transparent", border: "none" }}>
                         {showExplorer && (
-                          <div className={`w-52 border-r h-full overflow-hidden hidden sm:flex flex-col shrink-0 ${
-                            isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#181818]"
-                          }`}>
-                            <CustomFileExplorer isLight={isLight} projectTitle="src/main/java" />
+                          <div className={`w-52 border-r h-full overflow-hidden hidden sm:flex flex-col shrink-0 ${isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#181818]"
+                            }`}>
+                            <CustomFileExplorer
+                              isLight={isLight}
+                              projectTitle={
+                                challenge.language === "javascript" || challenge.language === "js"
+                                  ? "src"
+                                  : challenge.language === "python"
+                                    ? "src"
+                                    : challenge.language === "c"
+                                      ? "src"
+                                      : "src/main/java"
+                              }
+                            />
                           </div>
                         )}
                         <div className="flex-1 h-full min-w-0 flex flex-col">
-                          <div className={`h-10 flex items-center border-b overflow-x-auto custom-scrollbar flex-shrink-0 ${
-                            isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#252526] border-[#333333]"
-                          }`}>
+                          <div className={`h-10 flex items-center border-b overflow-x-auto custom-scrollbar flex-shrink-0 ${isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#252526] border-[#333333]"
+                            }`}>
                             <button
                               onClick={() => setShowExplorer(!showExplorer)}
-                              className={`h-full flex items-center gap-1.5 px-4 text-xs font-mono cursor-pointer transition-colors border-r ${
-                                isLight
-                                  ? showExplorer ? "text-amber-700 bg-white border-[#E2E8F0]" : "text-[#64748B] hover:text-[#1F2937] border-[#E2E8F0]"
-                                  : showExplorer ? "text-amber-400 bg-[#1e1e1e] border-[#333333]" : "text-[#71717a] hover:text-[#a1a1aa] border-[#333333]"
-                              }`}
+                              className={`h-full flex items-center gap-1.5 px-4 text-xs font-mono cursor-pointer transition-colors border-r ${isLight
+                                ? showExplorer ? "text-amber-700 bg-white border-[#E2E8F0]" : "text-[#64748B] hover:text-[#1F2937] border-[#E2E8F0]"
+                                : showExplorer ? "text-amber-400 bg-[#1e1e1e] border-[#333333]" : "text-[#71717a] hover:text-[#a1a1aa] border-[#333333]"
+                                }`}
                               title="Toggle Explorer"
                             >
                               <FileCode2 size={16} />
@@ -1170,11 +1244,10 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                             </div>
                             <button
                               onClick={handleResetCode}
-                              className={`h-7 px-2.5 mr-2 rounded text-[11px] font-mono flex items-center gap-1 transition-colors border ${
-                                isLight
-                                  ? "bg-white hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937] border-[#E2E8F0]"
-                                  : "bg-[#252526] hover:bg-[#333333] text-[#a1a1aa] hover:text-white border-[#333333]"
-                              }`}
+                              className={`h-7 px-2.5 mr-2 rounded text-[11px] font-mono flex items-center gap-1 transition-colors border ${isLight
+                                ? "bg-white hover:bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937] border-[#E2E8F0]"
+                                : "bg-[#252526] hover:bg-[#333333] text-[#a1a1aa] hover:text-white border-[#333333]"
+                                }`}
                               title="Reset code to original starter template"
                             >
                               <RotateCcw size={12} />
@@ -1195,44 +1268,38 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                     </div>
                   </Panel>
 
-                  <PanelResizeHandle className={`h-1 cursor-row-resize transition-colors border-t border-b ${
-                    isLight ? "bg-[#E2E8F0] hover:bg-amber-500/50 border-[#CBD5E1]" : "bg-[#1e1e1e] hover:bg-amber-500/50 border-[#333333]"
-                  }`} />
+                  <PanelResizeHandle className={`h-1 cursor-row-resize transition-colors border-t border-b ${isLight ? "bg-[#E2E8F0] hover:bg-amber-500/50 border-[#CBD5E1]" : "bg-[#1e1e1e] hover:bg-amber-500/50 border-[#333333]"
+                    }`} />
 
                   {/* BOTTOM PANEL */}
-                  <Panel defaultSize={30} minSize={10} className={`flex flex-col w-full h-full ${
-                    isLight ? "bg-white" : "bg-[#1e1e1e]"
-                  }`}>
-                    <div className={`flex items-center justify-between px-2 border-b ${
-                      isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#252526]"
+                  <Panel defaultSize={30} minSize={10} className={`flex flex-col w-full h-full ${isLight ? "bg-white" : "bg-[#1e1e1e]"
                     }`}>
+                    <div className={`flex items-center justify-between px-2 border-b ${isLight ? "border-[#E2E8F0] bg-[#F8FAFC]" : "border-[#333333] bg-[#252526]"
+                      }`}>
                       <div className="flex items-center">
                         <button
                           onClick={() => setActiveTab("output")}
-                          className={`px-4 py-2 text-[11px] font-mono tracking-wider transition-colors ${
-                            activeTab === "output"
-                              ? isLight ? "text-amber-700 border-b-2 border-amber-500 bg-white font-bold" : "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
-                              : isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#71717a] hover:text-[#a1a1aa]"
-                          }`}
+                          className={`px-4 py-2 text-[11px] font-mono tracking-wider transition-colors ${activeTab === "output"
+                            ? isLight ? "text-amber-700 border-b-2 border-amber-500 bg-white font-bold" : "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
+                            : isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#71717a] hover:text-[#a1a1aa]"
+                            }`}
                         >
                           Output
                         </button>
                         {testCases.length > 0 && (
                           <button
                             onClick={() => setActiveTab("testcases")}
-                            className={`px-4 py-2 text-[11px] font-mono tracking-wider transition-colors flex items-center gap-1.5 ${
-                              activeTab === "testcases"
-                                ? isLight ? "text-amber-700 border-b-2 border-amber-500 bg-white font-bold" : "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
-                                : isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#71717a] hover:text-[#a1a1aa]"
-                            }`}
+                            className={`px-4 py-2 text-[11px] font-mono tracking-wider transition-colors flex items-center gap-1.5 ${activeTab === "testcases"
+                              ? isLight ? "text-amber-700 border-b-2 border-amber-500 bg-white font-bold" : "text-amber-400 border-b-2 border-amber-500 bg-[#1e1e1e]"
+                              : isLight ? "text-[#64748B] hover:text-[#1F2937]" : "text-[#71717a] hover:text-[#a1a1aa]"
+                              }`}
                           >
                             Test Cases
                             {testResults.length > 0 && (
-                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                testResults.every(t => t.passed)
-                                  ? isLight ? "bg-emerald-100 text-emerald-800" : "bg-emerald-500/20 text-emerald-400"
-                                  : isLight ? "bg-rose-100 text-rose-800" : "bg-rose-500/20 text-rose-400"
-                              }`}>
+                              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${testResults.every(t => t.passed)
+                                ? isLight ? "bg-emerald-100 text-emerald-800" : "bg-emerald-500/20 text-emerald-400"
+                                : isLight ? "bg-rose-100 text-rose-800" : "bg-rose-500/20 text-rose-400"
+                                }`}>
                                 {testResults.filter(t => t.passed).length}/{testResults.length}
                               </span>
                             )}
@@ -1247,29 +1314,28 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                     {/* OUTPUT TAB */}
                     {activeTab === "output" && (
                       <div className={`flex-1 overflow-auto p-4 font-mono text-[11px] ${isLight ? "text-[#1F2937]" : "text-[#a1a1aa]"}`}>
-                        <div className={`p-4 rounded min-h-[150px] border ${
-                          isLight ? "border-[#E2E8F0] bg-[#F8FAFC] shadow-inner text-[#1F2937]" : "border-[#333333] bg-black text-[#a1a1aa]"
-                        }`}>
-                            {logs.length > 0 ? (
-                              logs.map((l, i) => (
-                                <div key={i} className={
-                                  l.includes("[ERROR]") || l.includes("Error:") || l.includes("Exception")
-                                    ? isLight ? "text-rose-600 font-semibold" : "text-rose-400"
-                                    : l.includes("Test Case")
+                        <div className={`p-4 rounded min-h-[150px] border ${isLight ? "border-[#E2E8F0] bg-[#F8FAFC] shadow-inner text-[#1F2937]" : "border-[#333333] bg-black text-[#a1a1aa]"
+                          }`}>
+                          {logs.length > 0 ? (
+                            logs.map((l, i) => (
+                              <div key={i} className={
+                                l.includes("[ERROR]") || l.includes("Error:") || l.includes("Exception")
+                                  ? isLight ? "text-rose-600 font-semibold" : "text-rose-400"
+                                  : l.includes("Test Case")
                                     ? isLight ? "text-blue-700 font-bold mt-2" : "text-blue-400 font-bold mt-2"
                                     : l.includes("Input:")
-                                    ? isLight ? "text-purple-700 font-medium" : "text-purple-400"
-                                    : l.includes("Output:")
-                                    ? isLight ? "text-emerald-700 font-medium" : "text-emerald-400"
-                                    : l.includes("[SYSTEM]")
-                                    ? isLight ? "text-amber-700 font-medium" : "text-amber-500/80"
-                                    : isLight ? "text-[#374151]" : "text-[#a1a1aa]"
-                                }>{l}</div>
-                              ))
-                            ) : (
-                              <div className={`italic ${isLight ? "text-[#94A3B8]" : "text-[#555562]"}`}>No output yet. Click 'Run' to evaluate your code.</div>
-                            )}
-                          </div>
+                                      ? isLight ? "text-purple-700 font-medium" : "text-purple-400"
+                                      : l.includes("Output:")
+                                        ? isLight ? "text-emerald-700 font-medium" : "text-emerald-400"
+                                        : l.includes("[SYSTEM]")
+                                          ? isLight ? "text-amber-700 font-medium" : "text-amber-500/80"
+                                          : isLight ? "text-[#374151]" : "text-[#a1a1aa]"
+                              }>{l}</div>
+                            ))
+                          ) : (
+                            <div className={`italic ${isLight ? "text-[#94A3B8]" : "text-[#555562]"}`}>No output yet. Click 'Run' to evaluate your code.</div>
+                          )}
+                        </div>
                       </div>
                     )}
 
@@ -1277,9 +1343,8 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                     {activeTab === "testcases" && (
                       <div className="flex flex-col flex-1 min-h-0">
                         {/* Tab bar for each test case */}
-                        <div className={`flex items-center gap-1 px-3 py-2 border-b overflow-x-auto ${
-                          isLight ? "border-[#E2E8F0] bg-[#F0F2F5]" : "border-[#333333] bg-[#1a1a1a]"
-                        }`}>
+                        <div className={`flex items-center gap-1 px-3 py-2 border-b overflow-x-auto ${isLight ? "border-[#E2E8F0] bg-[#F0F2F5]" : "border-[#333333] bg-[#1a1a1a]"
+                          }`}>
                           {(testResults.length > 0 ? testResults : testCases.filter((tc: TestCaseItem) => !tc.isHidden)).map((tc: TestCaseItem, i: number) => {
                             const ran = testResults.length > 0;
                             const passed = ran ? testResults[i]?.passed : null;
@@ -1287,15 +1352,14 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                               <button
                                 key={i}
                                 onClick={() => setActiveTestTab(i)}
-                                className={`flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-mono whitespace-nowrap transition-colors ${
-                                  activeTestTab === i
-                                    ? isLight
-                                      ? "bg-white text-[#1F2937] shadow-sm border border-[#E2E8F0] font-bold"
-                                      : "bg-[#252526] text-white"
-                                    : isLight
+                                className={`flex items-center gap-1.5 px-3 py-1 rounded text-[11px] font-mono whitespace-nowrap transition-colors ${activeTestTab === i
+                                  ? isLight
+                                    ? "bg-white text-[#1F2937] shadow-sm border border-[#E2E8F0] font-bold"
+                                    : "bg-[#252526] text-white"
+                                  : isLight
                                     ? "text-[#64748B] hover:text-[#1F2937] hover:bg-white/60"
                                     : "text-[#71717a] hover:text-[#a1a1aa]"
-                                }`}
+                                  }`}
                               >
                                 {ran && passed !== null && (
                                   <span className={passed ? (isLight ? "text-emerald-600" : "text-emerald-400") : (isLight ? "text-rose-600" : "text-rose-400")}>
@@ -1321,51 +1385,46 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                             if (!tc) return null;
                             return (
                               <>
-                                <div className={`flex items-center gap-2 text-xs font-mono font-bold ${
-                                  tc.passed
-                                    ? isLight ? "text-emerald-700" : "text-emerald-400"
-                                    : isLight ? "text-rose-700" : "text-rose-400"
-                                }`}>
+                                <div className={`flex items-center gap-2 text-xs font-mono font-bold ${tc.passed
+                                  ? isLight ? "text-emerald-700" : "text-emerald-400"
+                                  : isLight ? "text-rose-700" : "text-rose-400"
+                                  }`}>
                                   {tc.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
                                   {tc.passed ? "Accepted" : "Wrong Answer"}
                                 </div>
                                 <div className="space-y-2">
                                   <div>
                                     <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Input</div>
-                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
-                                      isLight
-                                        ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#1F2937]"
-                                        : "bg-[#151515] border-[#333333] text-[#cccccc]"
-                                    }`}>{tc.input || "(none)"}</pre>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${isLight
+                                      ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#1F2937]"
+                                      : "bg-[#151515] border-[#333333] text-[#cccccc]"
+                                      }`}>{tc.input || "(none)"}</pre>
                                   </div>
                                   <div>
                                     <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Expected Output</div>
-                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
-                                      isLight
-                                        ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
-                                        : "bg-[#151515] border-emerald-500/20 text-emerald-400"
-                                    }`}>{tc.expectedOutput}</pre>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${isLight
+                                      ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
+                                      : "bg-[#151515] border-emerald-500/20 text-emerald-400"
+                                      }`}>{tc.expectedOutput}</pre>
                                   </div>
                                   <div>
                                     <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Your Output</div>
-                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
-                                      isLight
-                                        ? tc.passed
-                                          ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
-                                          : "bg-rose-50/70 border-rose-300 text-rose-800"
-                                        : tc.passed
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${isLight
+                                      ? tc.passed
+                                        ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
+                                        : "bg-rose-50/70 border-rose-300 text-rose-800"
+                                      : tc.passed
                                         ? "bg-[#151515] border-emerald-500/20 text-emerald-400"
                                         : "bg-[#151515] border-rose-500/20 text-rose-400"
-                                    }`}>{tc.actualOutput?.trim() || "(no output)"}</pre>
+                                      }`}>{tc.actualOutput?.trim() || "(no output)"}</pre>
                                   </div>
                                   {tc.stderr && (
                                     <div>
                                       <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-rose-700" : "text-rose-400"}`}>Stderr</div>
-                                      <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
-                                        isLight
-                                          ? "bg-rose-50/70 border-rose-300 text-rose-800"
-                                          : "bg-[#151515] border-rose-500/20 text-rose-300"
-                                      }`}>{tc.stderr}</pre>
+                                      <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${isLight
+                                        ? "bg-rose-50/70 border-rose-300 text-rose-800"
+                                        : "bg-[#151515] border-rose-500/20 text-rose-300"
+                                        }`}>{tc.stderr}</pre>
                                     </div>
                                   )}
                                 </div>
@@ -1380,19 +1439,17 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                                 <div className="space-y-2">
                                   <div>
                                     <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Input</div>
-                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
-                                      isLight
-                                        ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#1F2937]"
-                                        : "bg-[#151515] border-[#333333] text-[#cccccc]"
-                                    }`}>{tc.input || "(none)"}</pre>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${isLight
+                                      ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#1F2937]"
+                                      : "bg-[#151515] border-[#333333] text-[#cccccc]"
+                                      }`}>{tc.input || "(none)"}</pre>
                                   </div>
                                   <div>
                                     <div className={`text-[10px] font-mono uppercase tracking-wider mb-1 ${isLight ? "text-[#64748B]" : "text-[#71717a]"}`}>Expected Output</div>
-                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${
-                                      isLight
-                                        ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
-                                        : "bg-[#151515] border-emerald-500/20 text-emerald-400"
-                                    }`}>{tc.expectedOutput}</pre>
+                                    <pre className={`border rounded px-3 py-2 text-[11px] font-mono whitespace-pre-wrap ${isLight
+                                      ? "bg-emerald-50/70 border-emerald-300 text-emerald-800"
+                                      : "bg-[#151515] border-emerald-500/20 text-emerald-400"
+                                      }`}>{tc.expectedOutput}</pre>
                                   </div>
                                 </div>
                               </>
@@ -1410,34 +1467,49 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           {/* ═══ RIGHT PANEL (CONCEPT CHECKS) ═══ */}
           {explanationQuestions.length > 0 && conceptChecksOpen && (
             <>
-              <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${
-                isLight ? "bg-[#E2E8F0] border-[#CBD5E1] hover:bg-amber-500/50" : "bg-[#1e1e1e] border-[#333333] hover:bg-amber-500/50"
-              }`} />
-              <Panel defaultSize={20} minSize={15} className={`flex flex-col min-h-0 transition-colors ${
-                isLight ? "bg-white text-[#1F2937] border-l border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
-              }`}>
-                <div className={`h-[36px] border-b flex items-center justify-between px-3 flex-shrink-0 ${
-                  isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
+              <PanelResizeHandle className={`w-1 cursor-col-resize transition-colors border-l border-r ${isLight ? "bg-[#E2E8F0] border-[#CBD5E1] hover:bg-amber-500/50" : "bg-[#1e1e1e] border-[#333333] hover:bg-amber-500/50"
+                }`} />
+              <Panel defaultSize={20} minSize={15} className={`flex flex-col min-h-0 transition-colors ${isLight ? "bg-white text-[#1F2937] border-l border-[#E2E8F0]" : "bg-[#252526] text-[#cccccc]"
                 }`}>
+                <div className={`h-[36px] border-b flex items-center justify-between px-3 flex-shrink-0 ${isLight ? "bg-[#F8FAFC] border-[#E2E8F0]" : "bg-[#1e1e1e] border-[#333333]"
+                  }`}>
                   <div className="flex items-center gap-2">
-                    <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${
-                      isLight ? "text-[#1F2937]" : "text-white"
-                    }`}>Concept Checks</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                      isLight ? "bg-amber-100 text-amber-800" : "bg-amber-500/20 text-amber-400"
-                    }`}>
+                    <span className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isLight ? "text-[#1F2937]" : "text-white"
+                      }`}>Concept Checks</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${isLight ? "bg-amber-100 text-amber-800" : "bg-amber-500/20 text-amber-400"
+                      }`}>
                       {Object.values(explanationAnswers).filter(Boolean).length}/{explanationQuestions.length}
                     </span>
                   </div>
-                  <button
-                    onClick={() => setConceptChecksOpen(false)}
-                    title="Minimize Concept Checks"
-                    className={`p-1 rounded transition-colors ${
-                      isLight ? "text-[#64748B] hover:text-[#1F2937] hover:bg-[#E2E8F0]" : "text-[#a1a1aa] hover:text-white hover:bg-[#333333]"
-                    }`}
-                  >
-                    <ChevronRight size={15} />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={toggleOptionalConceptChecks}
+                      title={
+                        conceptChecksOptional
+                          ? "Concept checks are optional for all questions (click to make required)"
+                          : "Make concept checks optional for all questions"
+                      }
+                      className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold transition-colors ${conceptChecksOptional
+                        ? isLight
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200/70"
+                          : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30"
+                        : isLight
+                          ? "bg-white text-[#475569] border border-[#CBD5E1] hover:bg-[#F1F5F9]"
+                          : "bg-[#1e1e1e] text-[#a1a1aa] border border-[#3f3f46] hover:text-white hover:border-[#52525b]"
+                        }`}
+                    >
+                      {conceptChecksOptional ? "Optional ✓" : "Make Optional"}
+                    </button>
+                    <button
+                      onClick={() => setConceptChecksOpen(false)}
+                      title="Minimize Concept Checks"
+                      className={`p-1 rounded transition-colors ${isLight ? "text-[#64748B] hover:text-[#1F2937] hover:bg-[#E2E8F0]" : "text-[#a1a1aa] hover:text-white hover:bg-[#333333]"
+                        }`}
+                    >
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
                 </div>
                 <div className="p-4 overflow-y-auto space-y-5 flex-1">
                   <p className={`text-[10px] font-mono mb-2 ${isLight ? "text-[#64748B]" : "text-zinc-400"}`}>
@@ -1445,30 +1517,27 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                   </p>
                   {explanationQuestions.map((q: string, i: number) => (
                     <div key={i} className="space-y-2">
-                      <p className={`text-[11px] leading-snug font-medium ${
-                        isLight ? "text-[#1F2937]" : "text-[#d4d4d8]"
-                      }`}>{q}</p>
+                      <p className={`text-[11px] leading-snug font-medium ${isLight ? "text-[#1F2937]" : "text-[#d4d4d8]"
+                        }`}>{q}</p>
                       <div className="relative">
                         <textarea
                           value={explanationAnswers[i] || ""}
                           onChange={(e) => setExplanationAnswers(prev => ({ ...prev, [i]: e.target.value }))}
                           placeholder="Your answer... (or use the microphone to dictate)"
-                          className={`w-full rounded px-3 py-2 text-[11px] resize-none font-mono pb-8 focus:outline-none transition-colors ${
-                            isLight
-                              ? "bg-[#F8FAFC] border border-[#E2E8F0] text-[#1F2937] placeholder-[#94A3B8] focus:border-amber-500 focus:bg-white"
-                              : "bg-[#1e1e1e] border border-[#333333] text-[#e3e3e3] placeholder-[#71717a] focus:border-emerald-500/50"
-                          }`}
+                          className={`w-full rounded px-3 py-2 text-[11px] resize-none font-mono pb-8 focus:outline-none transition-colors ${isLight
+                            ? "bg-[#F8FAFC] border border-[#E2E8F0] text-[#1F2937] placeholder-[#94A3B8] focus:border-amber-500 focus:bg-white"
+                            : "bg-[#1e1e1e] border border-[#333333] text-[#e3e3e3] placeholder-[#71717a] focus:border-emerald-500/50"
+                            }`}
                           rows={4}
                         />
                         <button
                           onClick={() => toggleRecording(i)}
-                          className={`absolute bottom-2 right-2 p-1.5 rounded-full transition-colors ${
-                            recordingIndex === i
-                              ? "bg-rose-500/20 text-rose-500 animate-pulse"
-                              : isLight
+                          className={`absolute bottom-2 right-2 p-1.5 rounded-full transition-colors ${recordingIndex === i
+                            ? "bg-rose-500/20 text-rose-500 animate-pulse"
+                            : isLight
                               ? "bg-[#F0F2F5] text-[#64748B] hover:text-[#1F2937] border border-[#E2E8F0] hover:bg-[#E2E8F0]"
                               : "bg-[#252526] text-[#71717a] hover:text-white border border-[#333333]"
-                          }`}
+                            }`}
                           title={recordingIndex === i ? "Stop Dictation" : "Start Dictation"}
                         >
                           {recordingIndex === i ? <Mic size={14} /> : <MicOff size={14} />}
@@ -1487,11 +1556,10 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
           <aside
             onClick={() => setConceptChecksOpen(true)}
             title="Expand Concept Checks"
-            className={`w-9 border-l flex flex-col items-center justify-between py-3 cursor-pointer select-none transition-colors shrink-0 z-10 ${
-              isLight
-                ? "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]"
-                : "bg-[#1e1e1e] hover:bg-[#252526] border-[#333333]"
-            }`}
+            className={`w-9 border-l flex flex-col items-center justify-between py-3 cursor-pointer select-none transition-colors shrink-0 z-10 ${isLight
+              ? "bg-white hover:bg-[#F8FAFC] border-[#E2E8F0]"
+              : "bg-[#1e1e1e] hover:bg-[#252526] border-[#333333]"
+              }`}
           >
             <div className="flex flex-col items-center gap-2">
               <button
@@ -1499,22 +1567,19 @@ export default function ChallengeWorkspace({ challenge, completedSlugs: initialC
                   e.stopPropagation();
                   setConceptChecksOpen(true);
                 }}
-                className={`p-1 rounded transition-colors ${
-                  isLight ? "text-amber-700 bg-amber-50 hover:bg-amber-100" : "text-amber-400 bg-amber-500/10 hover:bg-amber-500/20"
-                }`}
+                className={`p-1 rounded transition-colors ${isLight ? "text-amber-700 bg-amber-50 hover:bg-amber-100" : "text-amber-400 bg-amber-500/10 hover:bg-amber-500/20"
+                  }`}
                 title="Expand Concept Checks"
               >
                 <ChevronLeft size={15} />
               </button>
-              <span className={`text-[9px] font-mono px-1 rounded ${
-                isLight ? "bg-[#F1F5F9] text-[#475569]" : "bg-zinc-800 text-zinc-300"
-              }`}>
+              <span className={`text-[9px] font-mono px-1 rounded ${isLight ? "bg-[#F1F5F9] text-[#475569]" : "bg-zinc-800 text-zinc-300"
+                }`}>
                 {Object.values(explanationAnswers).filter(Boolean).length}/{explanationQuestions.length}
               </span>
               <span
-                className={`text-[10px] font-mono font-bold tracking-wider uppercase mt-6 select-none ${
-                  isLight ? "text-[#64748B]" : "text-[#71717a]"
-                }`}
+                className={`text-[10px] font-mono font-bold tracking-wider uppercase mt-6 select-none ${isLight ? "text-[#64748B]" : "text-[#71717a]"
+                  }`}
                 style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
               >
                 Concept Checks

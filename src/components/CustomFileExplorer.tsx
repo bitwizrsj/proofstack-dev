@@ -14,9 +14,10 @@ import {
 interface CustomFileExplorerProps {
   isLight: boolean;
   projectTitle?: string;
+  showWebFiles?: boolean;
 }
 
-export function CustomFileExplorer({ isLight, projectTitle = "src" }: CustomFileExplorerProps) {
+export function CustomFileExplorer({ isLight, projectTitle = "src", showWebFiles = false }: CustomFileExplorerProps) {
   const { sandpack } = useSandpack();
   const { files, activeFile, openFile } = sandpack;
   const [isOpen, setIsOpen] = useState(true);
@@ -24,13 +25,14 @@ export function CustomFileExplorer({ isLight, projectTitle = "src" }: CustomFile
   const visibleFiles = useMemo(() => {
     return Object.keys(files)
       .filter((path) => {
-        const isInternal =
-          path === "/index.html" ||
-          path === "/index.js" ||
-          path === "/package.json" ||
-          path === "/styles.css" ||
-          path.endsWith(".html") ||
-          path.endsWith(".css");
+        const isInternal = showWebFiles
+          ? path === "/index.js" || path === "/package.json" || path === "/styles.css"
+          : path === "/index.html" ||
+            path === "/index.js" ||
+            path === "/package.json" ||
+            path === "/styles.css" ||
+            path.endsWith(".html") ||
+            path.endsWith(".css");
         const isHidden = (files[path] as any)?.hidden === true;
         return !isInternal && !isHidden;
       })
@@ -49,6 +51,12 @@ export function CustomFileExplorer({ isLight, projectTitle = "src" }: CustomFile
   const getFileIcon = (fileName: string) => {
     if (fileName.endsWith(".java")) {
       return <Coffee size={14} className="text-amber-500 shrink-0" />;
+    }
+    if (fileName.endsWith(".js") || fileName.endsWith(".ts")) {
+      return <FileCode size={14} className="text-amber-400 shrink-0" />;
+    }
+    if (fileName.endsWith(".html")) {
+      return <FileCode2 size={14} className="text-orange-500 shrink-0" />;
     }
     if (fileName.endsWith(".py")) {
       return <FileCode size={14} className="text-sky-400 shrink-0" />;

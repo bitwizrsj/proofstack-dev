@@ -286,7 +286,7 @@ async function localJava(code: string, stdin: string): Promise<PistonResult> {
     if (compile.code !== 0) return { stdout: "", stderr: compile.stderr, code: 1 };
 
     // Use "." as classpath because cwd is already tmpDir (avoids path issues with spaces)
-    return runProcess("java", ["-cp", ".", mainClass], tmpDir, stdin);
+    return await runProcess("java", ["-cp", ".", mainClass], tmpDir, stdin);
   } finally {
     fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -298,7 +298,7 @@ async function localPython(code: string, stdin: string): Promise<PistonResult> {
     const srcFile = path.join(tmpDir, "main.py");
     await fs.writeFile(srcFile, code, "utf8");
     const cmd = process.platform === "win32" ? "python" : "python3";
-    return runProcess(cmd, [srcFile], tmpDir, stdin);
+    return await runProcess(cmd, [srcFile], tmpDir, stdin);
   } finally {
     fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -313,7 +313,7 @@ async function localC(code: string, stdin: string): Promise<PistonResult> {
     const compile = await runProcess("gcc", [srcFile, "-o", outFile, "-lm"], tmpDir, "");
     if (compile.code === -1) return compile;
     if (compile.code !== 0) return { stdout: "", stderr: compile.stderr, code: 1 };
-    return runProcess(outFile, [], tmpDir, stdin);
+    return await runProcess(outFile, [], tmpDir, stdin);
   } finally {
     fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -413,13 +413,109 @@ function parseJsCode(code: string): string {
   return code;
 }
 
+function injectTopLevelJsInputs(code: string, stdin: string): string {
+  const trimmed = stdin.trim();
+  if (!trimmed) return code;
+
+  let out = code;
+  const nums = trimmed.split(/\s+/).map(Number);
+
+  // Inject fixed numeric starter variables (a, b, c) when present at top level
+  if (/^[ \t]*(?:let|const|var)\s+a\s*=/m.test(out) && /^[ \t]*(?:let|const|var)\s+b\s*=/m.test(out)) {
+    out = out.replace(/^([ \t]*(?:let|const|var)\s+a\s*=\s*)[^;\r\n]+(;?)/m, `$1${nums[0] ?? 0}$2`);
+    out = out.replace(/^([ \t]*(?:let|const|var)\s+b\s*=\s*)[^;\r\n]+(;?)/m, `$1${nums[1] ?? 0}$2`);
+    if (/^[ \t]*(?:let|const|var)\s+c\s*=/m.test(out)) {
+      out = out.replace(/^([ \t]*(?:let|const|var)\s+c\s*=\s*)[^;\r\n]+(;?)/m, `$1${nums[2] ?? 0}$2`);
+    }
+    return out;
+  }
+
+  if (/^[ \t]*(?:let|const|var)\s+numbers\s*=/m.test(out)) {
+    return out.replace(/^([ \t]*(?:let|const|var)\s+numbers\s*=\s*)[^;\r\n]+(;?)/m, `$1${JSON.stringify(nums)}$2`);
+  }
+
+  if (/^[ \t]*(?:let|const|var)\s+lines\s*=/m.test(out)) {
+    const linesArr = trimmed.split(/\r?\n/);
+    return out.replace(/^([ \t]*(?:let|const|var)\s+lines\s*=\s*)[^;\r\n]+(;?)/m, `$1${JSON.stringify(linesArr)}$2`);
+  }
+
+  if (/^[ \t]*(?:let|const|var)\s+data\s*=/m.test(out)) {
+    return out.replace(/^([ \t]*(?:let|const|var)\s+data\s*=\s*)[^;\r\n]+(;?)/m, `$1${trimmed}$2`);
+  }
+
+  if (/^[ \t]*(?:let|const|var)\s+n\s*=/m.test(out)) {
+    return out.replace(/^([ \t]*(?:let|const|var)\s+n\s*=\s*)[^;\r\n]+(;?)/m, `$1${Number(trimmed)}$2`);
+  }
+
+  if (/^[ \t]*(?:let|const|var)\s+input\s*=/m.test(out)) {
+    return out.replace(/^([ \t]*(?:let|const|var)\s+input\s*=\s*)[^;\r\n]+(;?)/m, `$1${JSON.stringify(trimmed)}$2`);
+  }
+
+  return out;
+}
+
+function wrapJsRunner(code: string, stdin: string): string {
+  if (/fs\.readFileSync|process\.stdin/.test(code)) {
+    return code;
+  }
+
+  const fnMatch = code.match(
+    /(?:async\s+)?function\s+solve\s*\(([^)]*)\)|(?:const|let|var)\s+solve\s*=\s*(?:async\s*)?(?:\(([^)]*)\)|([a-zA-Z_$][\w$]*))\s*=>/
+  );
+  if (!fnMatch) {
+    return injectTopLevelJsInputs(code, stdin);
+  }
+
+  // Skip auto-invocation if user explicitly calls solve(...) at the end of their script
+  const stripped = code.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+  if (/\n(?:console\.log\s*\(\s*)?solve\s*\([^)]*\)\s*;?\s*$/.test(stripped)) {
+    return code;
+  }
+
+  const rawParams = (fnMatch[1] ?? fnMatch[2] ?? fnMatch[3] ?? "").trim();
+  const params = rawParams
+    ? rawParams.split(",").map((p) => p.trim().split("=")[0].trim()).filter(Boolean)
+    : [];
+
+  return `${code}
+
+;(async () => {
+  const __fs = require('fs');
+  let __raw = '';
+  try { __raw = __fs.readFileSync(0, 'utf-8'); } catch {}
+  const __trimmed = __raw.trim();
+  const __params = ${JSON.stringify(params)};
+  if (__params.length === 0) {
+    await solve();
+  } else if (__params.length > 1) {
+    const __nums = __trimmed ? __trimmed.split(/\\s+/).map(Number) : [];
+    await solve(...__nums);
+  } else {
+    const __p = __params[0];
+    if (__p === 'numbers') {
+      const __nums = __trimmed ? __trimmed.split(/\\s+/).map(Number) : [];
+      await solve(__nums);
+    } else if (__p === 'lines') {
+      const __lines = __trimmed ? __trimmed.split(/\\r?\\n/) : [];
+      await solve(__lines);
+    } else if (__p === 'data') {
+      await solve(__trimmed ? JSON.parse(__trimmed) : null);
+    } else if (__p === 'n') {
+      await solve(__trimmed === '' ? NaN : Number(__trimmed));
+    } else {
+      await solve(__trimmed);
+    }
+  }
+})();
+`;
+}
+
 async function localJavaScript(code: string, stdin: string): Promise<PistonResult> {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "ps-js-"));
   try {
-    const cleanCode = parseJsCode(code);
     const srcFile = path.join(tmpDir, "main.js");
-    await fs.writeFile(srcFile, cleanCode, "utf8");
-    return runProcess("node", [srcFile], tmpDir, stdin);
+    await fs.writeFile(srcFile, code, "utf8");
+    return await runProcess("node", [srcFile], tmpDir, stdin);
   } finally {
     fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -427,9 +523,9 @@ async function localJavaScript(code: string, stdin: string): Promise<PistonResul
 
 export async function executeJavaScriptCode(code: string, stdin: string = ""): Promise<PistonResult> {
   try {
-    const localRes = await localJavaScript(code, stdin);
+    const cleanCode = wrapJsRunner(parseJsCode(code), stdin);
+    const localRes = await localJavaScript(cleanCode, stdin);
     if (localRes.code !== -1) return localRes;
-    const cleanCode = parseJsCode(code);
     if (JUDGE0_API_KEY) return await judge0Execute(cleanCode, 63, stdin, false);
     try {
       return await judge0Execute(cleanCode, 63, stdin, true);

@@ -9,6 +9,15 @@ export type Challenge = {
   description: string;
   expectedBehavior: string;
   starterCode: string;
+  htmlStarter?: string;
+  isDom?: boolean;
+  domTests?: {
+    name: string;
+    inputLabel?: string;
+    expectedOutput: string;
+    testCode: string;
+    isHidden?: boolean;
+  }[];
   testCases?: { input: string; expectedOutput: string; isHidden?: boolean }[];
   explanationQuestions?: string[];
   hints: string[];
