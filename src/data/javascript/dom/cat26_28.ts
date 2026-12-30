@@ -184,24 +184,43 @@ export const cat26Dom: DomQuestionSeed[] = [
   {
     title: "Credit Card Luhn Checksum Validator",
     diff: "medium",
-    desc: "Validate `#cc-input` value using the Luhn checksum on `'input'` (ignoring spaces/dashes), displaying `'VALID'` or `'INVALID'` in `#output`.",
-    expected: "79927398713 -> VALID; 79927398714 -> INVALID.",
-    html: `<input id="cc-input" placeholder="Card number" /><div id="output"></div>`,
-    starterJs: `document.querySelector("#cc-input").addEventListener("input", (e) => {
-  // TODO: Strip spaces/dashes, validate via Luhn algorithm, update #output
+    desc: `When #validate-btn is clicked, read #cc-input and validate it using the Luhn checksum algorithm, displaying 'VALID' or 'INVALID' in #output.
+
+How the Luhn Algorithm works:
+1. Remove spaces and dashes (e.g. "7992 7398 713" -> "79927398713"). Make sure it is non-empty and all digits.
+2. Walk from right to left (starting at the last digit):
+   - Keep the 1st digit from the right as-is, and double every 2nd digit from the right.
+   - If doubling gives a number > 9, subtract 9 (e.g. 8 * 2 = 16 -> 16 - 9 = 7).
+3. Add all resulting digits together.
+4. If total % 10 === 0, the number is 'VALID'; otherwise 'INVALID'.
+
+Example: "79927398713" -> right-to-left digits sum to 70 -> 70 % 10 === 0 -> 'VALID'.`,
+    expected: "Clicking #validate-btn checks #cc-input: 7992 7398 713 -> VALID; 79927398714 -> INVALID.",
+    html: `<input id="cc-input" placeholder="Card number" />
+<button id="validate-btn" type="button">Validate</button>
+<div id="output"></div>`,
+    starterJs: `document.querySelector("#validate-btn").addEventListener("click", () => {
+  const raw = document.querySelector("#cc-input").value;
+  // TODO: Strip spaces/dashes, run Luhn checksum from right to left, set #output to "VALID" or "INVALID"
   
 });`,
+    hints: [
+      "Clean the value with raw.replace(/[\\s-]/g, '') and check /^\\d+$/.test(digits).",
+      "Loop i from digits.length - 1 down to 0 with a boolean `doubleDigit = false` that flips each step.",
+    ],
     domTests: [
       {
         name: "Valid Luhn number",
+        inputLabel: "Type '7992 7398 713' and click #validate-btn",
         expectedOutput: "VALID",
-        testCode: `__type("#cc-input", "7992 7398 713"); __eq(__out(), "VALID");`,
+        testCode: `__type("#cc-input", "7992 7398 713"); __click("#validate-btn"); __eq(__out(), "VALID");`,
       },
       {
         name: "Invalid Luhn number",
         isHidden: true,
+        inputLabel: "Type '79927398714' and click #validate-btn",
         expectedOutput: "INVALID",
-        testCode: `__type("#cc-input", "79927398714"); __eq(__out(), "INVALID");`,
+        testCode: `__type("#cc-input", "79927398714"); __click("#validate-btn"); __eq(__out(), "INVALID");`,
       },
     ],
   },

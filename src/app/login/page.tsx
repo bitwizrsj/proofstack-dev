@@ -52,7 +52,12 @@ export default function Login() {
             />
           </div>
           <div>
-            <label className="cat-tag block mb-2">Password</label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="cat-tag block">Password</label>
+              <Link href="/forgot-password" className="text-xs text-amber-500 hover:underline font-mono">
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)}

@@ -107,7 +107,13 @@ export default async function ChallengeDetailPage({
         ? ["javascript", "dom", "zero-to-hero", jsQ.category]
         : ["javascript", "zero-to-hero", jsQ.category]
     );
-    if (challenge.starterCode !== freshStarter || challenge.title !== jsQ.title || challenge.tags !== freshTags) {
+    if (
+      challenge.starterCode !== freshStarter ||
+      challenge.title !== jsQ.title ||
+      challenge.description !== jsQ.description ||
+      challenge.expectedBehavior !== jsQ.expectedBehavior ||
+      challenge.tags !== freshTags
+    ) {
       challenge = await prisma.challenge.update({
         where: { id: challenge.id },
         data: {
