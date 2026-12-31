@@ -170,11 +170,10 @@ export default function CompilerPage() {
                 </span>
                 {output && (
                   <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold ${
-                      output.exitCode === 0 && !output.stderr
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400"
-                    }`}
+                    className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold ${output.exitCode === 0 && !output.stderr
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                      }`}
                   >
                     {output.exitCode === 0 && !output.stderr ? (
                       <CheckCircle2 size={12} />

@@ -53,11 +53,10 @@ export default function Header() {
                 <Link
                   key={it.href}
                   href={it.href}
-                  className={`px-4 py-1.5 text-xs font-medium rounded-full transition-all ${
-                    isActive
-                      ? "bg-[#fff2e8] dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold"
-                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
-                  }`}
+                  className={`px-4 py-1.5 text-xs font-medium rounded-full transition-all ${isActive
+                    ? "bg-[#fff2e8] dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold"
+                    : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
+                    }`}
                 >
                   {it.label}
                 </Link>

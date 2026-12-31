@@ -34,10 +34,10 @@ export async function POST(req: Request) {
       language === "python"
         ? await executePythonCode(code, stdin)
         : language === "c"
-        ? await executeCCode(code, stdin)
-        : language === "javascript" || language === "js"
-        ? await executeJavaScriptCode(code, stdin)
-        : await executeJavaCode(code, stdin);
+          ? await executeCCode(code, stdin)
+          : language === "javascript" || language === "js"
+            ? await executeJavaScriptCode(code, stdin)
+            : await executeJavaCode(code, stdin);
 
     const durationMs = Date.now() - startedAt;
 
